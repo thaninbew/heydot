@@ -16,3 +16,5 @@ hey-trey-Karen-340.wav and hey-trey-Daniel-300.wav (2026-11-27) use the same com
   pause after "hey", which standard settings missed while they listened only for the spelled `▁T RE Y`.
 hey-jerry-{Daniel,Samantha}.wav (2026-11-27) use the positive command above at 150 words/minute: standard settings missed them
   while they listened only for the shorter sound-alike `▁JE RY` instead of the spelled `▁JE R RY`.
+hey-dottie-Daniel.wav and hey-tray-of-cups-Karen.wav (2026-11-30) use the positive command above at 150 words/minute: the wake phrase
+  run straight into more speech, which fired while the spotter needed only one trailing blank after the keyword.
