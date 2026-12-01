@@ -122,6 +122,33 @@ after; the TV stream gives 0 wakes for every phrase and setting.
   before, 0 / 0 now); "hey lets go", "hey leslie" and "hey lemon" against "hey lee" fall from 89 to 1 at test rates.
   The hits "hey bee" and "hey doot" lose were mostly the shorter `▁BE` and `▁DO T` paths matching other words.
 
+## Follow-up after 0.2.7: a wake needs a pause after the name
+
+- **Cause:** the spotter fired after one trailing blank, so the phrase run straight into more speech woke it:
+  "hey Dottie" for "hey dot", "hey tray of cups" for "hey tray". In a household that is most false wakes: the
+  owner's log showed 10 wakes in 3 days, four of them within 3 minutes.
+- **Fix:** `num_trailing_blanks` 1 to 5, about 0.2 s of no new sound after the last token. The tuning probe now pads
+  1 s after a take, like `detect`; 0.5 s left too few frames for five blanks and failed a late-ending take
+  (`heyJohnIsNotHeyLuminaropolis`).
+- **Test:** `offlineParity` now requires `hey-dottie-Daniel` and `hey-tray-of-cups-Karen` to stay silent; both
+  fired before.
+- **Eval:** the TV stream is now `AmbientSpeech`, 21 minutes from 50 readings of 25 paragraphs (hey plus other names,
+  dot com, polka dots, tray of cups, supernova). Default six phrases, standard and tuned:
+
+| Phrase | Settings | TA before / after | FA before / after | TV wakes before / after |
+|---|---|---|---|---|
+| hey tray | Tuned | 75.0 / 75.0% | 4.2 / 4.0% | 2 / 1 |
+| hey trey | Tuned | 85.4 / 85.4% | 5.3 / 5.1% | 2 / 1 |
+| hey dot | Standard | 83.3 / 83.3% | 3.4 / 3.0% | 3 / 2 |
+| hey dot | Tuned | 83.3 / 83.3% | 3.2 / 3.0% | 24 / 16 |
+| hey nova | Tuned | 85.4 / 81.2% | 1.5 / 1.5% | 2 / 1 |
+
+  Other rows are unchanged; TA fast and fast paused are unchanged except "hey dot" standard fast (28 / 27 of 32).
+  A separate run with run-on confusables ("hey tray of cups", "hey dottie", "hey over") and settings like the
+  owner's ("hey trey", threshold 0.056, learned `▁PA T RO Y`) cut confusable wakes 29 to 15, TA 49 / 80 both ways.
+- **Not changed:** isolated near-names ("hey troy" alone) still wake tuned settings about as often. Raising the
+  threshold floor to 0.12 or checking the heard words with the decoder after a wake cost more TA than they saved.
+
 ## Resources
 
 Not re-measured. The listener spots the typed phrase and, for some names, one written sound-alike, plus at most
