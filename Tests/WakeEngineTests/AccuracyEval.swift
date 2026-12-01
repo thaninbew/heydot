@@ -17,7 +17,7 @@ private enum AccuracyEval {
     // MARK: Corpus
 
     /// English voices with varied accents and genders; novelty voices are skipped.
-    static let voices = ["Samantha", "Daniel", "Karen", "Moira", "Rishi", "Tessa", "Eddy (English (US))", "Reed (English (UK))"]
+    static let voices = AmbientSpeech.voices
     static let testRates = [140, 175, 210]
     /// Rushed speech: `say` runs the words together at these rates, with no pause after "hey".
     static let fastRates = [260, 320]
@@ -70,17 +70,6 @@ private enum AccuracyEval {
         "and now back to our top story of the evening",
         "he passes the ball down the left side and shoots",
         "stay tuned for more right after the break",
-    ]
-    /// About two minutes of ordinary speech, including "hey" followed by other names, for the stream check.
-    static let tv: [(voice: String, text: String)] = [
-        ("Samantha", "Good evening and welcome back. Tonight we have a full program for you, starting with the latest on the city budget, followed by a look at the weekend weather, and later an interview with the coach of the local football team about their surprising winning streak."),
-        ("Daniel", "Hey Mike, could you pass me the remote? I think the other channel has the match. Honestly, I have no idea why they keep showing replays of the same goal. Hey John, come and look at this, it is the third time they have shown it."),
-        ("Karen", "In the kitchen today we are making a simple tomato soup. Start by chopping two onions and a clove of garlic, then let them soften in a little olive oil over a medium heat for about five minutes, stirring now and then."),
-        ("Moira", "Hey Jeff, did you remember to call your mother back? She rang twice this afternoon. Oh, and hey Ray, the dog needs a walk before it gets dark, so please do not leave it until the last minute again."),
-        ("Rishi", "The stock market closed slightly higher today, led by technology shares, while oil prices fell for the second day in a row. Analysts say investors are waiting for next week's report on inflation before making any big moves."),
-        ("Tessa", "Hey everyone, thanks for tuning in to the show. Today we are talking about how to get a better night's sleep, why your phone might be keeping you awake, and three small habits that can make a real difference."),
-        ("Eddy (English (US))", "Hey Tony, hey Don, are you two coming to the game on Saturday? We have got an extra ticket if Troy wants to come along. Let me know by Thursday so I can sort out the parking."),
-        ("Reed (English (UK))", "And that brings us to the end of tonight's episode. Thank you for watching, have a good night, and we will see you again next week at the same time for another hour of news, sport and conversation."),
     ]
 
     // MARK: Synthesis and cache
@@ -308,7 +297,7 @@ private enum AccuracyEval {
         }
         for text in E.babble { needed.insert(.init(voice: voice, rate: E.babbleRate, text: text)) }
     }
-    for p in E.tv { needed.insert(.init(voice: p.voice, rate: E.tvRate, text: p.text)) }
+    for p in AmbientSpeech.stream { needed.insert(.init(voice: p.voice, rate: E.tvRate, text: p.text)) }
     let fresh = try E.synthesize(needed)
     let synthesized = ContinuousClock.now
 
@@ -323,7 +312,7 @@ private enum AccuracyEval {
     }
     let corpus = E.Corpus(clean: clean, dirty: dirty)
     let silence = Clip(repeating: 0, count: 8000)
-    let tvAudio = E.tv.flatMap { silence + clean[.init(voice: $0.voice, rate: E.tvRate, text: $0.text)]! } + silence
+    let tvAudio = AmbientSpeech.stream.flatMap { silence + clean[.init(voice: $0.voice, rate: E.tvRate, text: $0.text)]! } + silence
 
     // Measure everything concurrently; every job owns its own Spotter (reused across that job's clips).
     var outcomes: [E.Outcome] = []
@@ -397,7 +386,7 @@ private enum AccuracyEval {
     }
     out()
     let tvSeconds = Double(tvAudio.count) / 16000
-    out("TV stream: \(String(format: "%.1f", tvSeconds)) s of ordinary speech from \(Set(E.tv.map(\.voice)).count) voices (includes hey Mike/John/Jeff/Ray/Tony/Don, Troy), one keyword stream in 1280-sample chunks. Tuned TV wakes are summed over the 8 tuned speakers.")
+    out("TV stream: \(String(format: "%.1f", tvSeconds)) s of ordinary speech from \(Set(AmbientSpeech.stream.map(\.voice)).count) voices (AmbientSpeech: hey plus other names, dot com, polka dots, tray of cups, supernova), one keyword stream in 1280-sample chunks. Tuned TV wakes are summed over the 8 tuned speakers.")
     out()
     out("Utterances: \(needed.count) (\(fresh) newly synthesized). Cache: \(E.cache.path), \(E.cacheBytes() / 1024) KB.")
     out("Elapsed: synthesis \(count(synthesized - started)), measurement \(count(measured - synthesized)), total \(count(ContinuousClock.now - started)).")

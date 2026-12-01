@@ -75,7 +75,7 @@ final class Spotter {
         config.model_config.transducer.joiner = c(directory.appendingPathComponent("joiner-\(ModelFiles.stem)").path)
         config.model_config.tokens = c(directory.appendingPathComponent("tokens.txt").path)
         config.model_config.provider = c("cpu"); config.model_config.num_threads = 1
-        config.max_active_paths = 4; config.num_trailing_blanks = 1
+        config.max_active_paths = 4; config.num_trailing_blanks = 5
         config.keywords_score = score; config.keywords_threshold = threshold
         config.keywords_buf = c(lines); config.keywords_buf_size = Int32(lines.utf8.count)
         let onDisk = ["encoder", "decoder", "joiner"].reduce(0) { sum, part in
@@ -113,7 +113,7 @@ final class Spotter {
         let text = keywords.map { $0.joined(separator: " ") + " :\(score) #\(threshold) @probe" }.joined(separator: "\n")
         guard let s = SherpaOnnxCreateKeywordStreamWithKeywords(handle, text) else { return false }
         defer { SherpaOnnxDestroyOnlineStream(s) }
-        let audio = Clip(repeating: 0, count: 8000) + clip + Clip(repeating: 0, count: 8000)
+        let audio = Clip(repeating: 0, count: 8000) + clip + Clip(repeating: 0, count: 16000)
         audio.withUnsafeBufferPointer { SherpaOnnxOnlineStreamAcceptWaveform(s, 16000, $0.baseAddress, Int32($0.count)) }
         while SherpaOnnxIsKeywordStreamReady(handle, s) != 0 {
             SherpaOnnxDecodeKeywordStream(handle, s)

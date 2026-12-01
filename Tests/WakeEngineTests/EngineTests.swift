@@ -36,6 +36,8 @@ private func fixture(_ name: String) throws -> Clip {
                 #expect(try spotter.detect(fixture(other)) == 0, "\(other)")
             }
             for name in ["hey-jarvis", "hey-there"] { #expect(try spotter.detect(fixture(name)) == 0, "\(name)") }
+            let runOn = phrase == "hey dot" ? "hey-dottie-Daniel" : "hey-tray-of-cups-Karen"
+            #expect(try spotter.detect(fixture(runOn)) == 0, "\(runOn)")
         }
     }
     @Test func calibration() async throws {
