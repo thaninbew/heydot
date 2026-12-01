@@ -6,6 +6,20 @@
     <description>HeyDot's update feed, read by Sparkle in the app. Each release adds one signed item; see docs/DEVELOPMENT.md.</description>
     <language>en</language>
     <item>
+      <title>Version 0.2.8</title>
+      <sparkle:version>2.8</sparkle:version>
+      <sparkle:shortVersionString>0.2.8</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+<h3>Fewer false wakes</h3>
+<ul>
+<li><b>Wakes only when you pause after the name.</b> Saying the name and carrying straight on ("hey Dottie", "hey, tray of cups") no longer wakes your dot.</li>
+</ul>
+]]></description>
+      <pubDate>Tue, 01 Dec 2026 05:24:07 +0000</pubDate>
+      <enclosure url="https://github.com/thaninbew/heydot/releases/download/v0.2.8/HeyDot-0.2.8.zip" sparkle:edSignature="vlWQGFn1HwJwiH+TBoXqPxu9j0inXeFPT60aIaWHpzl6qugRpv87tDVwJE3OibBrvk1huZe5ulid9Pa8i6WxBw==" length="13857323" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 0.2.7</title>
       <sparkle:version>2.7</sparkle:version>
       <sparkle:shortVersionString>0.2.7</sparkle:shortVersionString>
