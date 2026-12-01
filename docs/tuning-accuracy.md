@@ -125,8 +125,7 @@ after; the TV stream gives 0 wakes for every phrase and setting.
 ## Follow-up after 0.2.7: a wake needs a pause after the name
 
 - **Cause:** the spotter fired after one trailing blank, so the phrase run straight into more speech woke it:
-  "hey Dottie" for "hey dot", "hey tray of cups" for "hey tray". In a household that is most false wakes: the
-  owner's log showed 10 wakes in 3 days, four of them within 3 minutes.
+  "hey Dottie" for "hey dot", "hey tray of cups" for "hey tray".
 - **Fix:** `num_trailing_blanks` 1 to 5, about 0.2 s of no new sound after the last token. The tuning probe now pads
   1 s after a take, like `detect`; 0.5 s left too few frames for five blanks and failed a late-ending take
   (`heyJohnIsNotHeyLuminaropolis`).
