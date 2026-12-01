@@ -148,6 +148,28 @@ after; the TV stream gives 0 wakes for every phrase and setting.
 - **Not changed:** isolated near-names ("hey troy" alone) still wake tuned settings about as often. Raising the
   threshold floor to 0.12 or checking the heard words with the decoder after a wake cost more TA than they saved.
 
+## Follow-up after 0.2.8: automatic gain for speech from across the room
+
+- **Cause:** the 3.3M-parameter keyword model needs speech near the level it was trained on. Quiet input (across the
+  room, an audio interface with low gain) is still clear to a large dictation model but is missed here: boosting the
+  same distant clip to a normal level recovered most of the misses.
+- **Fix:** `LevelControl` raises the level before the spotter and the tuning recorder. It tracks speech level and noise
+  floor over seconds, never turns audio down, caps the gain at +30 dB, and never lifts the noise floor past -55 dBFS.
+- **Test:** `quietSpeechWakesOnceTheGainSettlesAndHissStaysQuiet` (hey-dot-Daniel 40 dB down misses without it; hiss
+  at -76 dBFS stays under -54 after it).
+- **Measured** (scratch run, `say` voices, room echo and interface hiss, after 6 s of the same speaker at the same
+  distance; wakes out of 24):
+
+| Quieter by | "hey trey" at 0.12 with `▁PA T RO Y`, without / with | "hey dot" standard, without / with |
+|---|---|---|
+| 0 dB | 16 / 18 | 22 / 22 |
+| 12 dB | 14 / 17 | 21 / 22 |
+| 24 dB | 12 / 14 | 14 / 18 |
+| 36 dB | 3 / 10 | 6 / 11 |
+
+  The 10-minute TV stream at the same distances: "hey trey" 0 wakes either way; "hey dot" 2 / 2 at 0 dB, 1 / 3 at
+  12 dB, 1 / 2 at 24 dB. The gain brings a distant TV back to the level of a near one.
+
 ## Resources
 
 Not re-measured. The listener spots the typed phrase and, for some names, one written sound-alike, plus at most

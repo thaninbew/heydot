@@ -1,3 +1,4 @@
+import CSherpa
 import Foundation
 import Testing
 @testable import WakeEngine
@@ -39,6 +40,28 @@ private func fixture(_ name: String) throws -> Clip {
             let runOn = phrase == "hey dot" ? "hey-dottie-Daniel" : "hey-tray-of-cups-Karen"
             #expect(try spotter.detect(fixture(runOn)) == 0, "\(runOn)")
         }
+    }
+    @Test func quietSpeechWakesOnceTheGainSettlesAndHissStaysQuiet() throws {
+        let spotter = try Spotter(settings: WakeSettings(phrase: "hey dot"), directory: ModelFiles.locate())
+        let quiet = try fixture("hey-dot-Daniel").map { $0 * pow(10, -40 / 20) }
+        let gap = Clip(repeating: 0, count: 16000)
+        let room = gap + quiet + gap + quiet + gap + quiet + gap
+        func wakes(_ audio: Clip) throws -> Int {
+            let s = try spotter.stream(); defer { SherpaOnnxDestroyOnlineStream(s) }
+            return stride(from: 0, to: audio.count, by: 1280).reduce(0) { $0 + spotter.accept(Array(audio[$1..<min($1 + 1280, audio.count)]), stream: s) }
+        }
+        #expect(try wakes(room) == 0, "40 dB down, the model misses it")
+        var level = LevelControl()
+        #expect(try wakes(stride(from: 0, to: room.count, by: 1280).flatMap { level.process(Array(room[$0..<min($0 + 1280, room.count)])) }) > 0)
+
+        var hissLevel = LevelControl(), seed: UInt64 = 1
+        let hiss = (0..<5 * 16000).map { _ -> Float in
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            return (Float(seed >> 40) / Float(1 << 24) - 0.5) * 2 * pow(10, -76 / 20) * 1.7
+        }
+        let out = hissLevel.process(hiss).suffix(16000)
+        let rms = (out.reduce(0) { $0 + $1 * $1 } / Float(out.count)).squareRoot()
+        #expect(20 * log10(rms) < -54, "hiss is never raised past -55 dBFS (\(20 * log10(rms)))")
     }
     @Test func calibration() async throws {
         var positives = try ["Samantha", "Daniel", "Karen"].map { try fixture("hey-tray-" + $0) }

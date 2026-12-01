@@ -116,6 +116,7 @@ private final class LiveSession: @unchecked Sendable {
     var elapsed = 0.0
     var lastMeter = -Double.infinity
     var lastWake = -Double.infinity
+    var level = LevelControl()
     init(_ settings: WakeSettings) throws {
         spotter = try Spotter(settings: settings, directory: ModelFiles.locate())
         stream = try spotter.stream()
@@ -149,7 +150,7 @@ private final class LiveSession: @unchecked Sendable {
         try supervisor.start { [weak self, session] samples in
             session.decodeLock.lock(); defer { session.decodeLock.unlock() }
             session.elapsed += Double(samples.count) / 16000
-            let hits = session.spotter.accept(samples, stream: session.stream)
+            let hits = session.spotter.accept(session.level.process(samples), stream: session.stream)
             let now = ProcessInfo.processInfo.systemUptime
             let fire = hits > 0 && now - session.lastWake >= 3
             if fire { session.lastWake = now }
