@@ -270,9 +270,13 @@ microphone level, a Listening label and four slots. `UtteranceSegmenter` (energy
 quiet to close, 300 ms pre-roll) cuts each utterance, and the keyword model, run as a plain recognizer only while
 tuning (`PhraseDecoder`), says what it heard. Tuning learns the user's own way of saying the phrase and never
 compares a take with the spelling: a plausible recording (heard words, at most a few more words than the phrase,
-under 4 s) is a take, and a slot ticks for each take that sounds like the others (`Takes.agreeing`, a sound-alike
-edit distance between takes with word breaks removed). Hints describe the recording: "too quiet", "Didn't catch
-anything", "longer than a wake phrase", or "sounded different from your others". Tapping a ticked slot retries that take,
+under 4 s) is a take, and every take ticks a slot. There are six slots, each with a short line under the heading:
+the usual way twice, then quieter, turned away or from a step back, louder, and as a question; Continue works once three
+agree. The usual takes set the threshold; the varied ones only teach the model's readings (`Enroller.calibrate(...,
+variations:)`), so a deliberately quiet take never lowers the bar. Tuning uses the takes that sound like each other (`Takes.agreeing`,
+a sound-alike edit distance between takes with word breaks removed) and leaves a stray out without saying so; with
+fewer than three agreeing after four takes it asks only "One more, please." Never tell the user a take was wrong.
+Hints describe the recording: "too quiet", "Didn't catch anything", "longer than a wake phrase". Tapping a ticked slot retries that take,
 and the **Start over** pill clears every sample and listens again. No audio buffer for 3 s, or only digital silence (below -100 dBFS), stops with "No sound is coming
 from <mic>", **Try again** and the microphone menu, and logs `tuning: no audio from the built-in microphone (...)`.
 Real audio with no speech for 10 s is only a hint. The microphone menu sets HeyDot's own microphone (the macOS

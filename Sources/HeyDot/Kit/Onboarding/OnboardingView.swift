@@ -292,14 +292,12 @@ struct OnboardingView: View {
             switch flow.stage {
             case .permission: heading("Turn on the microphone", "HeyDot needs it to hear your wake word. Listening stays on this Mac.")
             case .phrase:
-                heading("Say \u{201C}\(flow.phraseTitle)\u{201D} \(Self.count(OnboardingModel.phraseTarget)) times",
-                        flow.tuningStarted ? "The way you usually say it, with a pause between each one." : "Press Start, then say it the way you usually do.")
+                heading("Say \u{201C}\(flow.phraseTitle)\u{201D} a few ways", flow.cue)
             case .ready: heading("That\u{2019}s everything", "Continue to tune HeyDot to your voice.")
             }
         }
     }
 
-    static func count(_ n: Int) -> String { ["zero", "one", "two", "three", "four", "five", "six"][min(n, 6)] }
 
     /// Required: the microphone (no Later). Then Start, Try again after a miss, and Continue once enough was heard.
     @ViewBuilder var voiceActions: some View {
@@ -323,8 +321,8 @@ struct OnboardingView: View {
     var phraseSlots: some View {
         HStack(spacing: 14) {
             ForEach(0..<OnboardingModel.phraseTarget, id: \.self) { i in
-                let heard = i < flow.positives.count
-                let next = i == flow.positives.count && flow.listening
+                let heard = flow.filled(i)
+                let next = i == flow.nextWay?.rawValue && flow.listening
                 ZStack {
                     if heard {
                         Circle().fill(accent)
