@@ -87,6 +87,7 @@ public struct Utterance: Sendable {
 private final class TuningSession: @unchecked Sendable {
     // Used only on Capture's serial queue.
     var segmenter = UtteranceSegmenter()
+    var level = LevelControl()
     let decoder: PhraseDecoder
     var elapsed = 0.0, lastMeter = -Double.infinity
     init() throws { decoder = try PhraseDecoder(directory: ModelFiles.locate()) }
@@ -112,7 +113,7 @@ private final class TuningSession: @unchecked Sendable {
         self.generation = generation
         try capture.start { [weak self, session] samples in
             session.elapsed += Double(samples.count) / 16000
-            let clips = session.segmenter.feed(samples)
+            let clips = session.segmenter.feed(session.level.process(samples))
             let utterances = clips.map { Utterance(clip: $0, heard: session.decoder.pieces($0)) }
             let meter = session.elapsed - session.lastMeter >= 0.05
             if meter { session.lastMeter = session.elapsed }
