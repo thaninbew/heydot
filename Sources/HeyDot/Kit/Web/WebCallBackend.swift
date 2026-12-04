@@ -240,37 +240,23 @@ final class WebCallBackend: NSObject, WebCalling, WKNavigationDelegate, WKUIDele
         return CallResult(outcome: outcome)
     }
 
-    /// Polls `PageScripts.press` until it settles. Terminal at once: pressed, would-press, challenge,
-    /// ambiguous, disabled. Terminal once the page finished loading: signed-out, wrong-dot. Everything else
-    /// (not-found while the page renders, not-visible while the panel becomes visible) waits until `within`.
+    var poll = PagePoll()
+
+    /// Polls `PageScripts.press` until it settles (see `PagePoll.press`).
     private func press(_ target: URL, view: WKWebView, click: Bool, within seconds: Double) async -> String {
-        let deadline = Date().addingTimeInterval(seconds)
         let args: [String: Any] = ["dotPath": target.path, "label": Self.label, "click": click]
-        var outcome = "not-found"
         let mine = epoch
-        while true {
-            if Task.isCancelled || mine != epoch { return "timeout" }
-            if loadError != nil && !view.isLoading { return "load-failed" }
-            let reply = await run(PageScripts.press, args, in: view)
-            outcome = reply["outcome"] as? String ?? "error"
-            switch outcome {
-            case "pressed", "would-press", "challenge", "ambiguous", "disabled": return outcome
-            case "signed-out" where !view.isLoading, "wrong-dot" where !view.isLoading: return outcome
-            default: break
-            }
-            if Date() >= deadline {
-                if outcome == "not-found" {
-                    let near = reply["near"] as? [String] ?? []
-                    log.write("web: no \"\(Self.label)\" button on \(target.path); call-like controls: \(near.isEmpty ? "none" : near.map { "\"\($0)\"" }.joined(separator: ", "))")
-                }
-                return switch outcome {
-                case "not-visible": "hidden"
-                case "error", "signed-out", "wrong-dot": "timeout"
-                default: outcome
-                }
-            }
-            try? await Task.sleep(for: .milliseconds(200))
+        let (outcome, reply) = await poll.press(within: .seconds(seconds)) { [weak self] in
+            guard let self, !Task.isCancelled, mine == self.epoch else { return nil }
+            if self.loadError != nil && !view.isLoading { return PageRead(reply: [:], loading: false, loadFailed: true) }
+            let reply = await self.run(PageScripts.press, args, in: view)
+            return PageRead(reply: reply, loading: view.isLoading, loadFailed: false)
         }
+        if outcome == "not-found" {
+            let near = reply["near"] as? [String] ?? []
+            log.write("web: no \"\(Self.label)\" button on \(target.path); call-like controls: \(near.isEmpty ? "none" : near.map { "\"\($0)\"" }.joined(separator: ", "))")
+        }
+        return outcome
     }
 
     private func microphoneChanged(_ state: WKMediaCaptureState) {

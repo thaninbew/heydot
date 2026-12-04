@@ -126,7 +126,7 @@ struct TroubleshootView: View {
             case .signedOut, .challenge:
                 fix("Sign in\u{2026}", primary: true, action: signIn)
                 fix("Check again") { doctor.retry(step) }
-            case .unreachable, .callButton:
+            case .unreachable, .wrongDot, .pageNotReady, .callButtonMissing, .callButtonAmbiguous, .callButton:
                 fix("Reload", primary: true, action: doctor.reloadChatGPT)
                 fix("Open ChatGPT\u{2026}", action: signIn)
             }

@@ -569,7 +569,7 @@ final class OnboardingModel: ObservableObject {
 
     func realTestCall() async {
         testCalling = true
-        testResult = await app.placeCall()
+        if let result = await app.call() { testResult = result }
         testCalling = false
     }
 }
