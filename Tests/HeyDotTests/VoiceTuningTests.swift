@@ -65,16 +65,21 @@ import WebKit
     f.heard(take("HEY DAUGHTER"))
     #expect(f.positives.count == 1 && f.hint == "Got it.")
     f.heard(take("HEY JOHN"))
-    #expect(f.positives.count == 1, "a take unlike the others is not counted")
-    #expect(f.hint?.contains("different from your others") == true && f.hint?.contains("name") == false)
+    #expect(f.positives.count == 1, "a take unlike the others is not used for tuning")
+    #expect(f.collected == 2 && f.hint == "Got it.", "but it ticks a slot: the step collects and never calls a take wrong")
     f.heard(take("", level: 0.001))
     #expect(f.hint?.contains("quiet") == true)
     f.heard(take(""))
     #expect(f.hint?.contains("catch anything") == true)
     f.heard(take("I M MAKING A CUP OF COFFEE"))
     #expect(f.hint?.contains("longer") == true && f.positives.count == 1)
-    for words in ["HEY DAUGHTER", "HAY DOTTER", "HEY DOT"] { f.heard(take(words)) }
-    #expect(f.positives.count == 4 && f.stage == .ready && !f.listening, "four agreeing takes are everything tuning needs")
+    f.heard(take("HEY PARTY"))
+    #expect(f.collected == 3 && f.hint == "Got it.")
+    f.heard(take("HAY DOTTER"))
+    #expect(f.collected == 4 && f.positives.count == 2 && f.stage == .phrase && f.listening)
+    #expect(f.hint == "One more, please.", "too few agree: ask for another, never say which one was off")
+    f.heard(take("HEY DOT"))
+    #expect(f.positives.count == 3 && f.stage == .ready && !f.listening, "three agreeing takes are everything tuning needs")
 }
 
 @MainActor @Test func eachSampleCanBeRetriedAndStartOverClearsEverything() {

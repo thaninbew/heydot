@@ -323,8 +323,8 @@ struct OnboardingView: View {
     var phraseSlots: some View {
         HStack(spacing: 14) {
             ForEach(0..<OnboardingModel.phraseTarget, id: \.self) { i in
-                let heard = i < flow.positives.count
-                let next = i == flow.positives.count && flow.listening
+                let heard = i < flow.collected
+                let next = i == flow.collected && flow.listening
                 ZStack {
                     if heard {
                         Circle().fill(accent)
