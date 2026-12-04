@@ -6,6 +6,22 @@
     <description>HeyDot's update feed, read by Sparkle in the app. Each release adds one signed item; see docs/DEVELOPMENT.md.</description>
     <language>en</language>
     <item>
+      <title>Version 0.2.9</title>
+      <sparkle:version>2.9</sparkle:version>
+      <sparkle:shortVersionString>0.2.9</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+<h3>Fewer false "sign in again" messages</h3>
+<ul>
+<li><b>No false sign-in prompt while your dot's page loads.</b> HeyDot waits for the page to settle before deciding you're signed out.</li>
+<li><b>Not working? says why the call button check failed</b>: signed out, button missing, more than one button, page not ready or the wrong dot page.</li>
+<li><b>Voice tuning never calls a take wrong.</b> A take that doesn't match is set aside quietly.</li>
+</ul>
+]]></description>
+      <pubDate>Fri, 04 Dec 2026 23:12:04 +0000</pubDate>
+      <enclosure url="https://github.com/thaninbew/heydot/releases/download/v0.2.9/HeyDot-0.2.9.zip" sparkle:edSignature="V/rAYkM4N5yVDTdSviz1bHRyNC6JkKolih++5JiWmaEZc0rN5v+0C5JFL/Z5hQp+y9pmW2PK+YSzfQrO3tYpAw==" length="13858672" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 0.2.8</title>
       <sparkle:version>2.8</sparkle:version>
       <sparkle:shortVersionString>0.2.8</sparkle:shortVersionString>
