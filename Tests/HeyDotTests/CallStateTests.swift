@@ -76,4 +76,7 @@ setTimeout(() => {
         #expect(flow.testResult == app.lastResult, "\(outcome)")
         #expect((app.status == .listening) == succeeds, "\(outcome)")
     }
+    web.inCall = true
+    await flow.realTestCall()
+    #expect(flow.testResult?.outcome == "disabled" && web.calls.count == 3)
 }

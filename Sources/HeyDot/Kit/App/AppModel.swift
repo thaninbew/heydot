@@ -223,11 +223,12 @@ final class AppModel: ObservableObject {
     /// The one call path for wakes, Call now and setup's Try a call: they all see the same calling state and result.
     @discardableResult
     func call(wakeAt: Date = Date()) async -> CallResult? {
-        guard !stopped, !calling, !web.inCall else { return nil }
+        guard !stopped else { return nil }
+        guard !calling, !web.inCall else { return CallResult(outcome: "disabled", message: CallResult.describe("in-call")) }
         calling = true
         let mine = callEpoch
         let result = await placeCall(wakeAt: wakeAt)
-        guard mine == callEpoch else { return nil }
+        guard mine == callEpoch else { return CallResult(outcome: "cancelled", message: "Call cancelled.") }
         calling = false
         guard !stopped else { return nil }
         show(result)
