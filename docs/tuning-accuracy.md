@@ -7,11 +7,12 @@ Issue #21. Before: `1d2e5b2` (main before this change). Synthetic speech only (m
 - **Tuning listens to the user, not to our spelling.** Before, a take ticked only when `Hearing.judge` found the spelled
   name in what the model heard, so a speaker the model hears as "Hey Daughter" for "Hey Dot", or "Page Ray" for
   "Hey Trey", was told "a different name" or "without the start" and never got four ticks. Now a recording is a take
-  when it is plausible (the model made words of it, at most a few more words than the phrase, under 4 s), and a slot
-  ticks for each take that sounds like the user's other takes (`Takes.agreeing`: a sound-alike edit distance between
-  takes, word breaks removed, bar 0.65). A stray take ("Hey John", a cough) stays out of the group. Hints describe
-  the recording: "too quiet", "Didn't catch anything", "longer than a wake phrase", "sounded different from your
-  others". `Hearing` is deleted.
+  when it is plausible (the model made words of it, at most a few more words than the phrase, under 4 s), and every
+  take ticks a slot. Tuning uses the takes that sound like each other (`Takes.agreeing`: a sound-alike edit distance
+  between takes, word breaks removed, bar 0.65); a stray take ("Hey John", a cough) is left out quietly, and if fewer
+  than three agree after four takes the hint is only "One more, please." The screen never tells the user a take was
+  wrong: it compares what the small model wrote down, not their voice. Other hints describe the recording: "too
+  quiet", "Didn't catch anything", "longer than a wake phrase". `Hearing` is deleted.
 - **No "say something else" step.** The eval tuned every speaker with and without the three recorded other phrases
   ("Hey John", the name alone, "Hey there"): every threshold, learned sequence, TA and FA was identical, so the step
   only made tuning feel like a test.
