@@ -140,7 +140,7 @@ enum QARender {
             try doctor("troubleshoot-call-button", [.microphoneAccess: .ok("HeyDot can use the microphone."),
                 .listening: .ok("Listening on \(mic)."), .hearing: .ok("Sound is reaching HeyDot from \(mic)."),
                 .phrase: .ok("Heard \u{201C}Hey Tray\u{201D}."), .signIn: .ok("Signed in to ChatGPT."),
-                .callButton: .problem(.callButton, CallResult.describe("not-found"))])
+                .callButton: .problem(.callButtonMissing, CallResult.describe("not-found"))])
             try doctor("troubleshoot-done", Dictionary(uniqueKeysWithValues: Troubleshooter.Step.allCases.map { ($0, .ok("Fine.")) }))
 
             // Onboarding: every step and the tuning screen's states.

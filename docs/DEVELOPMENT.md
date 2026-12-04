@@ -85,6 +85,8 @@ Tests: `Tests/HeyDotTests` has one file per behavior (`OnboardingTests`, `CallTe
   page's microphone request forever), then `PageScripts.press` runs in WebKit's isolated world: exact chatgpt.com host and dot path, exactly one enabled
   "Start call", Cloudflare challenge detection, plus `signed-out` and `not-visible`. The microphone is
   granted only to https://chatgpt.com's top frame in the call panel while a call is being placed or runs.
+  A `signed-out` reading counts only after it holds for 1.5 s once the page has loaded; until then the press keeps
+  polling, and a page that never settles is reported as not ready.
   The panel leaves the screen when the page's microphone capture ends (or after 20 s if it never opened);
   the popover's **Hang up** ends the call by releasing the page and panel. **Mute** sets WebKit's own capture state for
   the page (`setMicrophoneCaptureState(.muted)`): the page's getUserMedia track goes silent without ending

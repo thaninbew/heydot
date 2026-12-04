@@ -34,7 +34,24 @@ final class Troubleshooter: ObservableObject {
         case signedOut = "signed-out"
         case challenge = "sign-in-challenge"
         case unreachable = "chatgpt-unreachable"
+        case wrongDot = "wrong-dot-page"
+        case pageNotReady = "dot-page-not-ready"
+        case callButtonMissing = "call-button-missing"
+        case callButtonAmbiguous = "call-button-ambiguous"
         case callButton = "call-button-unavailable"
+
+        static func forCheck(_ outcome: String) -> Problem {
+            switch outcome {
+            case "signed-out": .signedOut
+            case "challenge": .challenge
+            case "load-failed": .unreachable
+            case "wrong-dot": .wrongDot
+            case "timeout", "hidden", "error": .pageNotReady
+            case "not-found": .callButtonMissing
+            case "ambiguous": .callButtonAmbiguous
+            default: .callButton
+            }
+        }
     }
 
     enum State: Equatable {
@@ -205,7 +222,7 @@ final class Troubleshooter: ObservableObject {
         case .callButton:
             guard let url = app.settings.dotURL else { return .problem(.callButton, CallResult.describe("no-dot")) }
             let result = await app.check(dotURL: url)
-            return result.wouldPress ? .ok("Found \(app.displayName)'s call button.") : .problem(.callButton, result.message)
+            return result.wouldPress ? .ok("Found \(app.displayName)'s call button.") : .problem(.forCheck(result.outcome), result.message)
         }
     }
 }
