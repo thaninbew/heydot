@@ -40,4 +40,14 @@ struct PagePoll {
         }
     }
 
+    /// Polls `read` until it reports a connection: "connected", "no-mic" at the deadline, "cancelled" on nil.
+    func connection(within: Duration, read: () async -> Bool?) async -> String {
+        let deadline = now() + within
+        while true {
+            guard let connected = await read() else { return "cancelled" }
+            if connected { return "connected" }
+            if now() >= deadline { return "no-mic" }
+            await pause(interval)
+        }
+    }
 }

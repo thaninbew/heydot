@@ -6,14 +6,14 @@ struct CallResult: Sendable, Equatable {
     let message: String
     let wakeToPressMs: Int?
 
-    var pressed: Bool { outcome == "pressed" }
+    var connected: Bool { outcome == "connected" }
     var wouldPress: Bool { outcome == "would-press" }
 
-    /// The one message table for call outcomes, plus the backend's own reasons a call ended (`in-call`,
-    /// `no-mic`, `crashed`).
+    /// The one message table for call outcomes, plus the backend's own reasons a call ended (`in-call`, `crashed`).
+    /// A click alone (`pressed`) is never a call: only `connected`, once the page's microphone is live, is.
     static func describe(_ outcome: String) -> String {
         switch outcome {
-        case "pressed": "Call started."
+        case "connected": "Call started."
         case "would-press": "Ready. HeyDot found your dot's call button and left it alone."
         case "signed-out": "HeyDot isn't signed in to ChatGPT. Sign in again from Settings."
         case "challenge": "chatgpt.com wants to check it's you. Open the sign-in window from Settings and finish it there."
@@ -25,7 +25,7 @@ struct CallResult: Sendable, Equatable {
         case "hidden": "macOS didn't let HeyDot's call window become active in time. Nothing was pressed."
         case "load-failed": "Couldn't load your dot's page. Check the internet connection."
         case "timeout": "Your dot's page didn't finish loading in time. Nothing was pressed."
-        case "no-mic": "The call started but the microphone never opened, so HeyDot ended it."
+        case "no-mic": "HeyDot pressed call, but the microphone never opened, so HeyDot hung up."
         case "crashed": "The ChatGPT page stopped, so the call ended."
         case "no-dot": "Pick your dot's conversation first."
         default: "Something went wrong, so nothing was pressed."

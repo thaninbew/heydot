@@ -106,7 +106,7 @@ enum QARender {
             try both("popover-paused-1h") { popover(model { $0.paused = true; $0.pausedUntil = Date().addingTimeInterval(3600 + 20 * 60) }) }
             try both("popover-pause-custom") { popover(model(), customPause: true) }
             try both("popover-call-started") {
-                let m = model(); m.setFixture(result: CallResult(outcome: "pressed"), signedIn: true); return popover(m)
+                let m = model(); m.setFixture(result: CallResult(outcome: "connected"), signedIn: true); return popover(m)
             }
             try both("popover-check-ready") {
                 let m = model(); m.setFixture(result: CallResult(outcome: "would-press"), signedIn: true); return popover(m)

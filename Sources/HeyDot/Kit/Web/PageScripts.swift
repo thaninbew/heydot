@@ -50,6 +50,13 @@ enum PageScripts {
     return { outcome: "pressed" };
     """
 
+    /// For the log only, after a call connects: the call toggle's aria-pressed ("true", "false", "none" or
+    /// "ambiguous"), so whether ChatGPT marks a running call can be checked against real calls. Reads only. Arguments: label.
+    static let toggle = """
+    const calls = [...document.querySelectorAll("button")].filter((b) => (b.getAttribute("aria-label") || "").trim() === label || (b.textContent || "").trim() === label);
+    return { pressed: calls.length === 1 ? (calls[0].getAttribute("aria-pressed") || "none") : calls.length ? "ambiguous" : "none" };
+    """
+
     /// Whether the page is signed in, plus the dots it links to (the sidebar, or the open dot itself).
     /// Reads only link targets and their visible names. No arguments.
     static let state = """

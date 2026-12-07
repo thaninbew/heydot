@@ -108,7 +108,7 @@ final class AppModel: ObservableObject {
         if calling || web.inCall { return .calling }
         if let engineError { return .failed(engineError) }
         if webSignedIn == false { return .signInNeeded }
-        if let lastResult, !lastResult.pressed, !lastResult.wouldPress { return .failed(lastResult.message) }
+        if let lastResult, !lastResult.connected, !lastResult.wouldPress { return .failed(lastResult.message) }
         return .listening
     }
 
@@ -120,7 +120,7 @@ final class AppModel: ObservableObject {
         case .paused: settings.pausedUntil.map { "Paused until \(Self.time($0))" } ?? "Paused"
         case .signInNeeded: "Sign in to ChatGPT"
         case .listening: "Listening for \u{201C}\(settings.phrase.capitalized)\u{201D}"
-        case .calling: web.inCall ? "In a call with \(displayName)" : "Calling \(displayName)\u{2026}"
+        case .calling: calling ? "Calling \(displayName)\u{2026}" : "In a call with \(displayName)"
         case .failed: "Didn't start the call"
         }
     }
@@ -232,10 +232,10 @@ final class AppModel: ObservableObject {
         calling = false
         guard !stopped else { return nil }
         show(result)
-        if result.pressed, !settings.starAsked { update { $0.callsStarted += 1 } }
+        if result.connected, !settings.starAsked { update { $0.callsStarted += 1 } }
         // "Not found" or a timeout can really be a lapsed sign-in: re-read the page so the popover offers
         // Sign in instead of a call button that will fail again.
-        if !result.pressed, result.outcome != "signed-out" { Task { await refreshWebState() } }
+        if !result.connected, result.outcome != "signed-out" { Task { await refreshWebState() } }
         return result
     }
 
@@ -282,7 +282,7 @@ final class AppModel: ObservableObject {
 
     private func noteWeb(_ outcome: String) {
         if outcome == "signed-out" { noteSignedIn(false) }
-        else if ["pressed", "would-press", "disabled", "ambiguous"].contains(outcome) { noteSignedIn(true) }
+        else if ["connected", "no-mic", "would-press", "disabled", "ambiguous"].contains(outcome) { noteSignedIn(true) }
     }
 
     /// Records sign-in changes in the log, so how long ChatGPT keeps HeyDot signed in can be measured.
@@ -393,7 +393,7 @@ final class AppModel: ObservableObject {
     func show(_ result: CallResult) {
         resultExpiry?.cancel()
         lastResult = result
-        flashing = result.pressed || result.wouldPress
+        flashing = result.connected || result.wouldPress
         guard flashing else { return }
         let lifetime = successLifetime
         resultExpiry = Task { [weak self] in

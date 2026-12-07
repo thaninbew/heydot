@@ -13,7 +13,7 @@ import WebKit
                          hooks: QARender.fakeHooks(), store: nil, log: Log(url: URL(fileURLWithPath: "/dev/null")))
     await model.call()
     #expect(web.calls == ["https://chatgpt.com/dots/sol"])
-    #expect(model.lastResult?.pressed == true)
+    #expect(model.lastResult?.connected == true)
     web.inCall = true
     #expect(model.status == .calling)
     model.handleWake(WakeEvent(phrase: "hey dot", at: Date()))
@@ -59,7 +59,7 @@ import WebKit
     await model.call()
     #expect(web.calls == 1)
     model.stop()
-    web.pending?.resume(returning: CallResult(outcome: "pressed")); web.pending = nil
+    web.pending?.resume(returning: CallResult(outcome: "connected")); web.pending = nil
     await first.value
     #expect(!model.calling && model.lastResult == nil)
     await model.call()
@@ -78,9 +78,9 @@ import WebKit
     #expect(web.resets == 1 && !model.calling && model.canCallNow)
     web.hang = false
     await model.call()
-    #expect(model.lastResult?.pressed == true)
+    #expect(model.lastResult?.connected == true)
     web.release(); await hung.value
-    #expect(model.lastResult?.pressed == true)       // the stale press can't overwrite the newer result
+    #expect(model.lastResult?.connected == true)       // the stale press can't overwrite the newer result
     // A "not found" that is really a lapsed sign-in ends on Sign in, not on a dead Call button.
     web.hang = true; web.signedIn = false
     let failing = Task { await model.call() }
@@ -93,11 +93,11 @@ import WebKit
 @MainActor final class MuteWeb: WebCalling {
     var inCall = false
     var onCallChange: ((String?) -> Void)?
-    var outcome = "pressed"
+    var outcome = "connected"
     var microphoneMuted: Bool?
     var muteWorks = true
     func call(dotURL: String, wakeAt: Date) async -> CallResult { CallResult(outcome: outcome) }
-    func check(dotURL: String) async -> CallResult { CallResult(outcome: outcome == "pressed" ? "would-press" : outcome) }
+    func check(dotURL: String) async -> CallResult { CallResult(outcome: outcome == "connected" ? "would-press" : outcome) }
     func setMicrophoneMuted(_ muted: Bool) async -> Bool { if muteWorks { microphoneMuted = muted }; return muteWorks }
     func endCall() { inCall = false }
     func warm(dotURL: String?) {}
@@ -119,7 +119,7 @@ import WebKit
     let m = model(web)
     m.update { $0.paused = true }
     await m.callNow()  // a call you start yourself works while listening is paused
-    #expect(m.lastResult?.pressed == true && m.flashing)
+    #expect(m.lastResult?.connected == true && m.flashing)
     // Other tests share the main actor, so wait for the expiry rather than a fixed time.
     for _ in 0..<150 where m.lastResult != nil { try await Task.sleep(for: .milliseconds(20)) }
     #expect(m.lastResult == nil && !m.flashing)
@@ -130,9 +130,9 @@ import WebKit
     await m.checkCallButton()
     try await Task.sleep(for: .milliseconds(200))
     #expect(m.lastResult?.outcome == "not-found")  // problems stay
-    web.outcome = "pressed"
+    web.outcome = "connected"
     await m.callNow()
-    #expect(m.lastResult?.pressed == true)  // and a later result replaces them
+    #expect(m.lastResult?.connected == true)  // and a later result replaces them
 }
 
 @MainActor @Test func muteIsOfferedOnlyForALiveBuiltInCallAndShowsTheRealState() async {
@@ -158,7 +158,7 @@ import WebKit
                          hooks: hooks, store: nil, log: Log(url: URL(fileURLWithPath: "/dev/null")))
     web.outcome = "not-found"
     await model.call()                       // a call that didn't start doesn't count
-    web.outcome = "pressed"
+    web.outcome = "connected"
     for _ in 0..<2 { await model.call() }
     #expect(!model.asksForStar)
     await model.call()
