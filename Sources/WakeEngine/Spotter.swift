@@ -165,6 +165,24 @@ final class Spotter {
     }
 }
 
+/// The live listener's path over recorded audio: automatic gain, then the spotter on one continuous stream, as
+/// `WakeEngine` runs it, without a microphone or cooldown. For offline evaluation of a phrase and its settings; its CPU
+/// time counts in `ListenerMeter` like the listener's.
+public final class OfflineListener {
+    private let spotter: Spotter
+    private let stream: OpaquePointer
+    private var level = LevelControl()
+    public init(settings: WakeSettings) throws {
+        spotter = try Spotter(settings: settings, directory: ModelFiles.locate())
+        stream = try spotter.stream()
+    }
+    deinit { SherpaOnnxDestroyOnlineStream(stream) }
+    /// Feeds 16 kHz mono samples and returns how many wakes fired in them.
+    public func feed(_ samples: Clip) -> Int {
+        ListenerMeter.measure { spotter.accept(level.process(samples), stream: stream) }
+    }
+}
+
 /// Offline path shared by the CLI and deterministic tests. No microphone or cooldown.
 public enum OfflineDetector {
     public static func detections(in clip: Clip, settings: WakeSettings = WakeSettings()) throws -> Int {

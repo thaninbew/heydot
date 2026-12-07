@@ -197,4 +197,12 @@ private func fixture(_ name: String) throws -> Clip {
         let keywords = try Spotter.keywords(WakeSettings(phrase: "hey tray", learned: ["▁HE Y ▁NOT_A_PIECE", "▁HE Y ▁TRA Y"]), tokenizer: KeywordTokenizer())
         #expect(keywords.first == ["▁HE", "Y", "▁TRA", "Y"] && !keywords.contains { $0.contains("▁NOT_A_PIECE") })
     }
+    @Test func offlinePathsMatchTheLiveListenerAndTuning() throws {
+        let gap = Clip(repeating: 0, count: 16000)
+        let listener = try OfflineListener(settings: WakeSettings(phrase: "hey dot"))
+        #expect(try listener.feed(gap + fixture("hey-jarvis") + gap) == 0)
+        #expect(try listener.feed(fixture("hey-dot-Daniel") + gap) == 1)
+        let takes = try TuningListener.utterances(in: fixture("hey-dot-Daniel") + gap + fixture("hey-dot-Karen"))
+        #expect(takes.count == 2 && Takes.agreeing(takes.map(\.heard)) == [0, 1])
+    }
 }
