@@ -106,7 +106,7 @@ enum QARender {
             try both("popover-paused-1h") { popover(model { $0.paused = true; $0.pausedUntil = Date().addingTimeInterval(3600 + 20 * 60) }) }
             try both("popover-pause-custom") { popover(model(), customPause: true) }
             try both("popover-call-started") {
-                let m = model(); m.setFixture(result: CallResult(outcome: "pressed"), signedIn: true); return popover(m)
+                let m = model(); m.setFixture(result: CallResult(outcome: "connected"), signedIn: true); return popover(m)
             }
             try both("popover-check-ready") {
                 let m = model(); m.setFixture(result: CallResult(outcome: "would-press"), signedIn: true); return popover(m)
@@ -140,7 +140,7 @@ enum QARender {
             try doctor("troubleshoot-call-button", [.microphoneAccess: .ok("HeyDot can use the microphone."),
                 .listening: .ok("Listening on \(mic)."), .hearing: .ok("Sound is reaching HeyDot from \(mic)."),
                 .phrase: .ok("Heard \u{201C}Hey Tray\u{201D}."), .signIn: .ok("Signed in to ChatGPT."),
-                .callButton: .problem(.callButton, CallResult.describe("not-found"))])
+                .callButton: .problem(.callButtonMissing, CallResult.describe("not-found"))])
             try doctor("troubleshoot-done", Dictionary(uniqueKeysWithValues: Troubleshooter.Step.allCases.map { ($0, .ok("Fine.")) }))
 
             // Onboarding: every step and the tuning screen's states.

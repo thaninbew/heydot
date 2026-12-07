@@ -190,7 +190,7 @@ import WebKit
             f.checkResult = CallResult(outcome: "would-press")
         })),
         ("done", QARender.flow(.done, settings: { $0.dotURL = url })),
-        ("done, call result", QARender.flow(.done, settings: { $0.dotURL = url }, tweak: { $0.testResult = CallResult(outcome: "pressed") })),
+        ("done, call result", QARender.flow(.done, settings: { $0.dotURL = url }, tweak: { $0.testResult = CallResult(outcome: "connected") })),
         ("done, design later", QARender.flow(.done, settings: { $0.dotURL = url }, tweak: { $0.designDeferred = true })),
     ]
     var rowTop: CGFloat?

@@ -51,7 +51,7 @@ import WebKit
                          hooks: QARender.fakeHooks(), store: nil, log: Log(url: URL(fileURLWithPath: "/dev/null")))
     await model.call()
     #expect(web.calls == ["https://chatgpt.com/dots/sol"])
-    #expect(model.lastResult?.pressed == true)
+    #expect(model.lastResult?.connected == true)
 }
 
 @Test func rebuildingDamagedSettingsPreservesOriginalAndOtherData() throws {

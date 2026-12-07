@@ -32,8 +32,13 @@ import WebKit
     #expect(silent.0.failed == .hearing)
     let missed = await run(level: -20, wake: false)
     #expect(missed.0.failed == .phrase)
-    let button = await run(level: -20, wake: true, outcome: "not-found")
-    #expect(button.0.failed == .callButton)
+    for (outcome, problem) in [("not-found", Troubleshooter.Problem.callButtonMissing), ("ambiguous", .callButtonAmbiguous),
+                               ("timeout", .pageNotReady), ("signed-out", .signedOut), ("wrong-dot", .wrongDot)] {
+        let button = await run(level: -20, wake: true, outcome: outcome)
+        #expect(button.0.state(.signIn) == .ok("Signed in to ChatGPT."))
+        guard case .problem(let got, _) = button.0.state(.callButton) else { Issue.record("\(outcome) passed"); continue }
+        #expect(button.0.failed == .callButton && got == problem, "\(outcome)")
+    }
     let fine = await run(level: -20, wake: true)
     #expect(fine.0.done && fine.0.failed == nil)
     #expect(fine.1.calls == 0)                                  // saying the phrase during the check placed no call
@@ -63,6 +68,8 @@ import WebKit
     let failures: [(Troubleshooter.Step, Troubleshooter.Problem, String, String)] = [
         (.listening, .engine, "listening", "listener-failed"),
         (.callButton, .callButton, "call-button", "call-button-unavailable"),
+        (.callButton, .callButtonMissing, "call-button", "call-button-missing"),
+        (.callButton, .pageNotReady, "call-button", "dot-page-not-ready"),
     ]
     for (step, problem, stepCode, reasonCode) in failures {
         doctor.setFixture([step: .problem(problem, privateDetail)])

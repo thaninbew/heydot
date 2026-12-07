@@ -108,7 +108,7 @@ final class AppModel: ObservableObject {
         if calling || web.inCall { return .calling }
         if let engineError { return .failed(engineError) }
         if webSignedIn == false { return .signInNeeded }
-        if let lastResult, !lastResult.pressed, !lastResult.wouldPress { return .failed(lastResult.message) }
+        if let lastResult, !lastResult.connected, !lastResult.wouldPress { return .failed(lastResult.message) }
         return .listening
     }
 
@@ -120,7 +120,7 @@ final class AppModel: ObservableObject {
         case .paused: settings.pausedUntil.map { "Paused until \(Self.time($0))" } ?? "Paused"
         case .signInNeeded: "Sign in to ChatGPT"
         case .listening: "Listening for \u{201C}\(settings.phrase.capitalized)\u{201D}"
-        case .calling: web.inCall ? "In a call with \(displayName)" : "Calling \(displayName)\u{2026}"
+        case .calling: calling ? "Calling \(displayName)\u{2026}" : "In a call with \(displayName)"
         case .failed: "Didn't start the call"
         }
     }
@@ -220,19 +220,23 @@ final class AppModel: ObservableObject {
     /// Bumped by `reloadWeb` so a call still waiting on the old page can't overwrite what follows it.
     private var callEpoch = 0
 
-    func call(wakeAt: Date = Date()) async {
-        guard !stopped, !calling, !web.inCall else { return }
+    /// The one call path for wakes, Call now and setup's Try a call: they all see the same calling state and result.
+    @discardableResult
+    func call(wakeAt: Date = Date()) async -> CallResult? {
+        guard !stopped else { return nil }
+        guard !calling, !web.inCall else { return CallResult(outcome: "disabled", message: CallResult.describe("in-call")) }
         calling = true
         let mine = callEpoch
         let result = await placeCall(wakeAt: wakeAt)
-        guard mine == callEpoch else { return }
+        guard mine == callEpoch else { return CallResult(outcome: "cancelled", message: "Call cancelled.") }
         calling = false
-        guard !stopped else { return }
+        guard !stopped else { return nil }
         show(result)
-        if result.pressed, !settings.starAsked { update { $0.callsStarted += 1 } }
+        if result.connected, !settings.starAsked { update { $0.callsStarted += 1 } }
         // "Not found" or a timeout can really be a lapsed sign-in: re-read the page so the popover offers
         // Sign in instead of a call button that will fail again.
-        if !result.pressed, result.outcome != "signed-out" { Task { await refreshWebState() } }
+        if !result.connected, result.outcome != "signed-out" { Task { await refreshWebState() } }
+        return result
     }
 
     /// The popover's Reload: drops the hidden page (and a call stuck waiting on it), then loads it fresh and
@@ -256,7 +260,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Presses the call button through the hidden browser, without touching `lastResult`.
-    func placeCall(wakeAt: Date = Date()) async -> CallResult {
+    private func placeCall(wakeAt: Date) async -> CallResult {
         guard let url = settings.dotURL else { return CallResult(outcome: "no-dot") }
         let result = await web.call(dotURL: url, wakeAt: wakeAt)
         noteWeb(result.outcome)
@@ -278,7 +282,7 @@ final class AppModel: ObservableObject {
 
     private func noteWeb(_ outcome: String) {
         if outcome == "signed-out" { noteSignedIn(false) }
-        else if ["pressed", "would-press", "disabled", "ambiguous"].contains(outcome) { noteSignedIn(true) }
+        else if ["connected", "no-mic", "would-press", "disabled", "ambiguous"].contains(outcome) { noteSignedIn(true) }
     }
 
     /// Records sign-in changes in the log, so how long ChatGPT keeps HeyDot signed in can be measured.
@@ -389,7 +393,7 @@ final class AppModel: ObservableObject {
     func show(_ result: CallResult) {
         resultExpiry?.cancel()
         lastResult = result
-        flashing = result.pressed || result.wouldPress
+        flashing = result.connected || result.wouldPress
         guard flashing else { return }
         let lifetime = successLifetime
         resultExpiry = Task { [weak self] in
