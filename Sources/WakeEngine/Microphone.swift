@@ -185,8 +185,16 @@ public final class Enroller: WakeEnrolling {
     /// low because live speech scores below enrollment clips. A recorded negative is never answered: when
     /// the two overlap, the threshold goes above the negative and the missed positives are reported.
     public func calibrate(phrase: String, positives: [Clip], negatives: [Clip]) async throws -> Calibration {
+        try await calibrate(phrase: phrase, positives: positives, variations: [], negatives: negatives)
+    }
+    /// Variations join the agreeing takes that learn sequences, and count toward "caught", but the threshold sits
+    /// under the weakest of `positives` only: a deliberately quiet or turned-away take would otherwise drag it down
+    /// for everything the room says.
+    public func calibrate(phrase: String, positives: [Clip], variations: [Clip], negatives: [Clip]) async throws -> Calibration {
         let task = Task.detached(priority: .userInitiated) {
             guard !positives.isEmpty else { throw WakeEngineError.engine("Record at least one positive clip") }
+            let thresholdTakes = positives.count
+            let positives = positives + variations
             let directory = try ModelFiles.locate()
             let tokenizer = try KeywordTokenizer(modelDirectory: directory)
             // One model at a time: the decoder is released before the probe spotter loads.
@@ -209,13 +217,12 @@ public final class Enroller: WakeEnrolling {
             }
             let keywords = try Spotter.keywords(settings, tokenizer: tokenizer)
             try Task.checkCancellation()
-            let (weakest, firing) = probe.weakest(positives, keywords: keywords, score: settings.score)
+            let (weakest, _) = probe.weakest(Array(positives.prefix(thresholdTakes)), keywords: keywords, score: settings.score)
             try Task.checkCancellation()
             let worst = probe.strongest(negatives, keywords: keywords, score: settings.score)
             settings.threshold = Self.threshold(weakest: weakest, worst: worst)
             // Above the weakest positive only when that keeps a margin over a recorded negative: recount then.
-            let caught = settings.threshold <= (weakest ?? 0) ? firing
-                : positives.filter { probe.fires($0, keywords: keywords, score: settings.score, threshold: settings.threshold) }.count
+            let caught = positives.filter { probe.fires($0, keywords: keywords, score: settings.score, threshold: settings.threshold) }.count
             let falseHits = worst >= settings.threshold ? 1 : 0
             let note = caught == positives.count && falseHits == 0
                 ? "Caught \(caught) of \(positives.count), no false hits."

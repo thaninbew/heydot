@@ -172,7 +172,7 @@ import WebKit
         ("voice permission denied", QARender.flow(.voice, mic: .denied)),
         ("voice start", QARender.flow(.voice)),
         ("voice listening", QARender.flow(.voice, tweak: { $0.takes = [take("HEY DOT"), take("HEY DOT")]; $0.listening = true; $0.tuningStarted = true })),
-        ("voice hint", QARender.flow(.voice, tweak: { $0.takes = Array(repeating: take("HEY DOT"), count: 4); $0.listening = true
+        ("voice hint", QARender.flow(.voice, tweak: { $0.takes = Array(repeating: take("HEY DOT"), count: 6); $0.listening = true
             $0.tuningStarted = true; $0.hint = "One more, please." })),
         ("voice no audio", QARender.flow(.voice, tweak: { $0.tuningStarted = true; $0.problem = .noAudio })),
         ("voice tuned", QARender.flow(.voice, tweak: { f in

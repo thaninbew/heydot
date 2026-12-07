@@ -184,3 +184,29 @@ spotter loads (one model at a time), as before; `calibration` stays under 2 s.
   muted and the test process has no microphone permission.
 - **Installed app:** no live tuning session or wake was run in the app; the tuning screens were checked with
   `HeyDot --qa-render` only.
+
+## Follow-up: varied tuning takes (six guided slots)
+
+Thanin asked for tuning that covers different intonations, loud and soft, and looking away, without becoming a chore.
+Wake-word setups do this with a few varied prompts (Siri's five phrases; the Precise community's "vary speed,
+inflection, volume, tone, distance"). The tuning screen now has six slots, each with one short line: the usual way,
+again, a little quieter, turned away or from a step back, a little louder, like a question. Continue works from three
+agreeing takes. The usual takes set the threshold and the varied ones only teach readings
+(`Enroller.calibrate(phrase:positives:variations:negatives:)`), so a soft take can't drag the bar down.
+
+Eval (`AccuracyEval`, scenarios `Varied takes` and `Varied takes, all set threshold`): quieter is the take 15 dB down,
+turned away is room echo plus a duller, 10 dB quieter voice, louder and question are `say` with "!" and "?". Every
+clip, enrollment and test, goes through settled automatic gain as the listener hears it. New columns: TA far and
+FA far (the clip with as much room as voice, 24 dB down). Eight voices, "hey trey", "hey dot", "hey nova":
+
+| Phrase | Four usual takes: TA / far / FA / far / TV | Varied, usual set the bar | Varied, all set the bar |
+|---|---|---|---|
+| hey trey | 38/48, 17/24, 16/528, 3/264, 1 | 38/48, 17/24, 16/528, 3/264, 1 | 38/48, 17/24, 16/528, 3/264, 1 |
+| hey dot | 40/48, 19/24, 23/528, 12/264, 16 | 40/48, 18/24, 23/528, 12/264, 16 | 40/48, 19/24, 23/528, 12/264, 16 |
+| hey nova | 36/48, 17/24, 11/528, 1/264, 1 | 35/48, 17/24, 10/528, 1/264, 1 | 36/48, 17/24, 10/528, 1/264, 1 |
+
+On synthetic voices the varied takes change nothing beyond one clip either way. Two reasons: automatic gain already
+evens out loud and soft, and `say` barely changes its delivery for "!" and "?", so the model writes the same tokens.
+Tuning can only move the threshold and add token paths; it cannot retrain the model, so variety helps only when a real
+voice makes the model write the phrase differently. Real takes are the test: the varied flow is in Thanin's private
+build, which keeps his takes, before this ships.

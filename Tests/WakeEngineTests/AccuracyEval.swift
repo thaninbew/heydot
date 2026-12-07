@@ -1,3 +1,4 @@
+import Accelerate
 import CSherpa
 import Foundation
 import Testing
@@ -27,6 +28,8 @@ private enum AccuracyEval {
     /// Rate for the bug flow's mistaken "hey john" take.
     static let negativeRate = 165
     static let babbleRate = 175, tvRate = 175
+    /// Varied tuning: two takes said normally, then quieter, turned away, louder ("!") and as a question ("?").
+    static let variedRate = 175
 
     /// HEYDOT_EVAL_PHRASES (comma-separated) and HEYDOT_EVAL_SCENARIOS (Scenario names) narrow a run while iterating.
     static let phrases = only("HEYDOT_EVAL_PHRASES") ?? ["hey luminaropolis", "hey tray", "hey trey", "hey dot", "hey nova", "hey maximilian"]
@@ -159,6 +162,40 @@ private enum AccuracyEval {
         }
     }
 
+    // MARK: Room acoustics (deterministic)
+
+    static func gained(_ clip: Clip, _ dB: Float) -> Clip { let g = pow(10, dB / 20); return clip.map { min(1, max(-1, $0 * g)) } }
+    /// A synthetic room: direct sound, then 5 ms later an exponentially decaying noise tail (RT60 `rt60` s) whose
+    /// energy sits `drr` dB below the direct sound.
+    static func reverb(_ clip: Clip, rt60: Float = 0.5, drr: Float, seed: UInt64) -> Clip {
+        var rng = SplitMix(state: seed)
+        let n = Int(rt60 * 0.7 * 16000)
+        var h = Clip(repeating: 0, count: n)
+        for i in 80..<n { h[i] = rng.gaussian() * exp(-6.9 * Float(i) / (rt60 * 16000)) }
+        let tail = h.reduce(0) { $0 + $1 * $1 }.squareRoot()
+        let scale = pow(10, -drr / 20) / max(tail, 1e-9)
+        h = h.map { $0 * scale }; h[0] = 1
+        let padded = Clip(repeating: 0, count: n - 1) + clip + Clip(repeating: 0, count: n / 2)
+        let wet = vDSP.convolve(padded, withKernel: h)
+        let peak = wet.reduce(0) { max($0, abs($1)) }, before = clip.reduce(0) { max($0, abs($1)) }
+        return peak > 0 ? wet.map { $0 * before / peak } : wet
+    }
+    /// One-pole low-pass: a voice turned away loses its top end.
+    static func dulled(_ clip: Clip, cutoff: Float = 2500) -> Clip {
+        let a = exp(-2 * Float.pi * cutoff / 16000); var y: Float = 0
+        return clip.map { y = (1 - a) * $0 + a * y; return y }
+    }
+    /// Said turned away or from a step back: some room, duller, 10 dB down.
+    static func away(_ clip: Clip, seed: UInt64) -> Clip { gained(dulled(reverb(clip, drr: -3, seed: seed)), -10) }
+    /// Said from across the room: as much room as voice, 24 dB down.
+    static func far(_ clip: Clip, seed: UInt64) -> Clip { gained(reverb(clip, drr: 0, seed: seed), -24) }
+    /// What the listener and tuning hear: the clip through automatic gain that has already settled on this speaker
+    /// (the clip is played once to settle it, as earlier speech would).
+    static func leveled(_ clip: Clip) -> Clip {
+        var level = LevelControl(); _ = level.process(clip)
+        return level.process(clip + Clip(repeating: 0, count: LevelControl.frame))
+    }
+
     // MARK: Measurement
 
     struct Tally: Sendable {
@@ -170,13 +207,14 @@ private enum AccuracyEval {
 
     enum Scenario: String, Sendable, CaseIterable {
         case standard = "Standard", honest = "Tuned", bug = "Tuned (owner bug flow)"
+        case varied = "Varied takes", variedAll = "Varied takes, all set threshold"
     }
 
     struct Outcome: Sendable {
         let scenario: Scenario, phrase: String
         var voice: String? = nil
         /// Positives at the test rates (clean, noisy), rushed at the fast rates, and fast with a pause after "hey".
-        var taClean = Tally(), taNoisy = Tally(), taFast = Tally(), taPaused = Tally()
+        var taClean = Tally(), taNoisy = Tally(), taFast = Tally(), taPaused = Tally(), taFar = Tally(), faFar = Tally()
         /// Confusables at the test rates and at the fast rates.
         var fa: [String: Tally] = [:], faFast: [String: Tally] = [:]
         var settings: WakeSettings? = nil
@@ -191,7 +229,7 @@ private enum AccuracyEval {
         var faFastAll: Tally { faFast.values.reduce(Tally(), +) }
         static func + (a: Outcome, b: Outcome) -> Outcome {
             var o = a; o.voice = nil; o.taClean = a.taClean + b.taClean; o.taNoisy = a.taNoisy + b.taNoisy
-            o.taFast = a.taFast + b.taFast; o.taPaused = a.taPaused + b.taPaused
+            o.taFast = a.taFast + b.taFast; o.taPaused = a.taPaused + b.taPaused; o.taFar = a.taFar + b.taFar; o.faFar = a.faFar + b.faFar
             o.fa = a.fa.merging(b.fa, uniquingKeysWith: +); o.faFast = a.faFast.merging(b.faFast, uniquingKeysWith: +)
             o.caught += b.caught; o.falseHits += b.falseHits; o.enrolled += b.enrolled
             o.attempts += b.attempts; o.ticks += b.ticks; o.johnTicked += b.johnTicked; o.stuck += b.stuck; o.tv += b.tv
@@ -211,17 +249,23 @@ private enum AccuracyEval {
         func clip(_ voice: String, _ rate: Int, _ text: String) -> Clip { clean[Utt(voice: voice, rate: rate, text: text)]! }
     }
 
+    /// Every clip is heard through settled automatic gain, as the live listener hears it.
     static func measure(_ spotter: Spotter, _ o: inout Outcome, voices: [String], corpus: Corpus) throws {
+        func hit(_ clip: Clip) throws -> Bool { try spotter.detect(leveled(clip)) > 0 }
         for voice in voices {
             for t in corpus.test(o.phrase, voice) {
-                let hit = try spotter.detect(t.clip) > 0
-                if t.noisy { o.taNoisy.add(hit) } else { o.taClean.add(hit) }
+                let h = try hit(t.clip)
+                if t.noisy { o.taNoisy.add(h) } else { o.taClean.add(h) }
+                if !t.noisy { o.taFar.add(try hit(far(t.clip, seed: fnv(voice + o.phrase) &+ UInt64(o.taFar.total)))) }
             }
-            for t in corpus.test(o.phrase, voice, rates: fastRates) { o.taFast.add(try spotter.detect(t.clip) > 0) }
-            for t in corpus.test(paused(o.phrase), voice, rates: fastRates) { o.taPaused.add(try spotter.detect(t.clip) > 0) }
+            for t in corpus.test(o.phrase, voice, rates: fastRates) { o.taFast.add(try hit(t.clip)) }
+            for t in corpus.test(paused(o.phrase), voice, rates: fastRates) { o.taPaused.add(try hit(t.clip)) }
             for text in confusables(o.phrase) {
-                for t in corpus.test(text, voice) { o.fa[text, default: Tally()].add(try spotter.detect(t.clip) > 0) }
-                for t in corpus.test(text, voice, rates: fastRates) { o.faFast[text, default: Tally()].add(try spotter.detect(t.clip) > 0) }
+                for t in corpus.test(text, voice) {
+                    o.fa[text, default: Tally()].add(try hit(t.clip))
+                    if !t.noisy { o.faFar.add(try hit(far(t.clip, seed: fnv(voice + text) &+ UInt64(o.faFar.total)))) }
+                }
+                for t in corpus.test(text, voice, rates: fastRates) { o.faFast[text, default: Tally()].add(try hit(t.clip)) }
             }
         }
     }
@@ -239,9 +283,10 @@ private enum AccuracyEval {
     /// the attempts run out. Then Continue (Enroller.calibrate) once at least three agree; otherwise the user takes
     /// Later.
     static func tuned(_ scenario: Scenario, _ phrase: String, voice: String, corpus: Corpus, tv audio: Clip) async throws -> Outcome {
+        if scenario == .varied || scenario == .variedAll { return try await variedTuning(scenario, phrase, voice: voice, corpus: corpus, tv: audio) }
         let decoder = try PhraseDecoder(directory: ModelFiles.locate())
-        var attempts = (enrollRates + retryRates).map { (clip: corpus.clip(voice, $0, phrase), john: false) }
-        if scenario == .bug { attempts.insert((corpus.clip(voice, negativeRate, "hey john"), true), at: 1) }
+        var attempts = (enrollRates + retryRates).map { (clip: leveled(corpus.clip(voice, $0, phrase)), john: false) }
+        if scenario == .bug { attempts.insert((leveled(corpus.clip(voice, negativeRate, "hey john")), true), at: 1) }
         var takes: [Utterance] = [], johns: [Bool] = [], spoken = 0
         for a in attempts where Takes.agreeing(takes.map(\.heard)).count < 4 {
             spoken += 1
@@ -264,12 +309,50 @@ private enum AccuracyEval {
         return o
     }
 
-    /// One continuous stream through one keyword stream, in 1280-sample chunks like the live listener.
+    /// The varied tuning screen: six slots, every plausible take ticks one (two normal, quieter, turned away,
+    /// louder, as a question); with fewer than three agreeing after six, normal retries ("One more, please").
+    /// Varied: agreeing normal takes set the threshold and agreeing varied takes only teach sequences.
+    /// Varied, all: every agreeing take sets the threshold (the plain calibrate).
+    static func variedTuning(_ scenario: Scenario, _ phrase: String, voice: String, corpus: Corpus, tv audio: Clip) async throws -> Outcome {
+        let decoder = try PhraseDecoder(directory: ModelFiles.locate())
+        let seed = fnv(voice + phrase)
+        let slots: [(clip: Clip, normal: Bool)] = [
+            (corpus.clip(voice, enrollRates[1], phrase), true), (corpus.clip(voice, enrollRates[2], phrase), true),
+            (gained(corpus.clip(voice, enrollRates[0], phrase), -15), false), (away(corpus.clip(voice, enrollRates[3], phrase), seed: seed), false),
+            (corpus.clip(voice, variedRate, phrase + "!"), false), (corpus.clip(voice, variedRate, phrase + "?"), false),
+        ] + retryRates.map { (corpus.clip(voice, $0, phrase), true) }
+        var takes: [Utterance] = [], normal: [Bool] = [], spoken = 0
+        for a in slots where takes.count < 6 || Takes.agreeing(takes.map(\.heard)).count < 3 {
+            spoken += 1
+            let clip = leveled(a.clip)
+            let u = Utterance(clip: clip, heard: decoder.pieces(clip))
+            guard Takes.problem(u, phrase: phrase) == nil else { continue }
+            takes.append(u); normal.append(a.normal)
+        }
+        let agreeing = Takes.agreeing(takes.map(\.heard))
+        var positives = agreeing.filter { normal[$0] }.map { takes[$0].clip }
+        var variations = agreeing.filter { !normal[$0] }.map { takes[$0].clip }
+        if scenario == .variedAll || positives.isEmpty { positives += variations; variations = [] }
+        var o = Outcome(scenario: scenario, phrase: phrase, voice: voice, enrolled: positives.count + variations.count)
+        o.attempts = spoken; o.ticks = agreeing.count
+        if agreeing.count >= 3 {
+            let cal = try await Enroller().calibrate(phrase: phrase, positives: positives, variations: variations, negatives: [])
+            o.settings = cal.settings; o.caught = cal.caught; o.falseHits = cal.falseHits
+        } else {
+            o.settings = WakeSettings(phrase: phrase); o.stuck = 1
+        }
+        try measure(try Spotter(settings: o.settings!, directory: ModelFiles.locate()), &o, voices: [voice], corpus: corpus)
+        o.tv = try tvHits(o.settings!, stream: audio)
+        return o
+    }
+
+    /// One continuous stream through settled automatic gain and one keyword stream, in 1280-sample chunks like the
+    /// live listener.
     static func tvHits(_ settings: WakeSettings, stream audio: Clip) throws -> Int {
         let spotter = try Spotter(settings: settings, directory: ModelFiles.locate())
         let s = try spotter.stream(); defer { SherpaOnnxDestroyOnlineStream(s) }
-        var hits = 0
-        for o in stride(from: 0, to: audio.count, by: 1280) { hits += spotter.accept(Array(audio[o..<min(o + 1280, audio.count)]), stream: s) }
+        var hits = 0, level = LevelControl()
+        for o in stride(from: 0, to: audio.count, by: 1280) { hits += spotter.accept(level.process(Array(audio[o..<min(o + 1280, audio.count)])), stream: s) }
         return hits
     }
 }
@@ -293,6 +376,7 @@ private enum AccuracyEval {
         for phrase in E.phrases {
             for r in E.fastRates { needed.insert(.init(voice: voice, rate: r, text: E.paused(phrase))) }
             for r in E.enrollRates + E.retryRates { needed.insert(.init(voice: voice, rate: r, text: phrase)) }
+            for mark in ["!", "?"] { needed.insert(.init(voice: voice, rate: E.variedRate, text: phrase + mark)) }
             needed.insert(.init(voice: voice, rate: E.negativeRate, text: "hey john"))
         }
         for text in E.babble { needed.insert(.init(voice: voice, rate: E.babbleRate, text: text)) }
@@ -350,12 +434,12 @@ private enum AccuracyEval {
     out()
     out("## Summary (TA = true accept on positives, FA = false accept on confusables)")
     out()
-    out("| Phrase | Scenario | TA | TA clean | TA noisy | TA fast | TA fast paused | FA | FA fast | FA \"hey john\" | TV wakes |")
-    out("|---|---|---|---|---|---|---|---|---|---|---|")
+    out("| Phrase | Scenario | TA | TA clean | TA noisy | TA far | TA fast | TA fast paused | FA | FA far | FA fast | FA \"hey john\" | TV wakes |")
+    out("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for phrase in E.phrases {
         for s in E.scenarios {
             let o = aggregate(s, phrase)
-            out("| \(phrase) | \(s.rawValue) | \(o.ta.text) | \(o.taClean.text) | \(o.taNoisy.text) | \(o.taFast.text) | \(o.taPaused.text) | \(o.faAll.text) | \(o.faFastAll.text) | \((o.fa["hey john"]! + o.faFast["hey john"]!).text) | \(o.tv) |")
+            out("| \(phrase) | \(s.rawValue) | \(o.ta.text) | \(o.taClean.text) | \(o.taNoisy.text) | \(o.taFar.text) | \(o.taFast.text) | \(o.taPaused.text) | \(o.faAll.text) | \(o.faFar.text) | \(o.faFastAll.text) | \((o.fa["hey john"]! + o.faFast["hey john"]!).text) | \(o.tv) |")
         }
     }
     for s in E.scenarios where s != .standard {

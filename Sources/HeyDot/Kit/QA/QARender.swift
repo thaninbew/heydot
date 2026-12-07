@@ -157,7 +157,7 @@ enum QARender {
                 f.takes = takes(2); f.listening = true; f.tuningStarted = true; f.levels.set(speech)
             }) }
             try both("onboarding-4h-voice-one-more") { flow(.voice, tweak: { f in
-                f.takes = takes(4); f.listening = true; f.tuningStarted = true; f.levels.set(speech)
+                f.takes = takes(6); f.listening = true; f.tuningStarted = true; f.levels.set(speech)
                 f.hint = "One more, please."
             }) }
             try both("onboarding-4c-voice-no-audio") { flow(.voice, tweak: { f in f.tuningStarted = true; f.problem = .noAudio }) }

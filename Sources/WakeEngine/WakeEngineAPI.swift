@@ -61,6 +61,15 @@ public protocol WakeEnrolling: Sendable {
     /// "hey <name>", the name alone, "hey there"), learn the token sequences the model hears for the phrase
     /// and choose a threshold with a margin above every negative and below every positive. Offline, < 2 s.
     func calibrate(phrase: String, positives: [Clip], negatives: [Clip]) async throws -> Calibration
+    /// Like `calibrate`, plus `variations`: takes said differently on purpose (quieter, turned away, louder, as a
+    /// question). They teach the model's readings of the phrase but never pull the threshold down.
+    func calibrate(phrase: String, positives: [Clip], variations: [Clip], negatives: [Clip]) async throws -> Calibration
+}
+
+public extension WakeEnrolling {
+    func calibrate(phrase: String, positives: [Clip], variations: [Clip], negatives: [Clip]) async throws -> Calibration {
+        try await calibrate(phrase: phrase, positives: positives + variations, negatives: negatives)
+    }
 }
 
 public struct Calibration: Sendable {
