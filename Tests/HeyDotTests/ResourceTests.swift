@@ -49,6 +49,8 @@ import WebKit
         try await Task.sleep(for: .seconds(30))
         snapshot("idle-\((i + 1) * 30)s")
     }
+    // The fixture never opens a microphone, so each press ends as no-mic: a click alone is not a call.
+    backend.connectTimeout = .milliseconds(300)
     var pressed = 0
     for i in 0..<50 {
         navigation.allowHTML = true
@@ -61,7 +63,7 @@ import WebKit
         // Simulate foreground visibility in the isolated world; this fixture never requests media.
         _ = try await backend.ensureView().callAsyncJavaScript("Object.defineProperty(document, 'visibilityState', {get: () => 'visible', configurable: true}); return true", in: nil, contentWorld: .defaultClient)
         let result = await backend.call(dotURL: "https://chatgpt.com/dots/fixture", wakeAt: Date())
-        if result.pressed { pressed += 1 }
+        if result.outcome == "no-mic" { pressed += 1 }
         backend.endCall()
         if i % 10 == 9 { snapshot("calls-\(i+1)") }
     }

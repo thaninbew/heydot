@@ -85,7 +85,11 @@ Tests: `Tests/HeyDotTests` has one file per behavior (`OnboardingTests`, `CallTe
   page's microphone request forever), then `PageScripts.press` runs in WebKit's isolated world: exact chatgpt.com host and dot path, exactly one enabled
   "Start call", Cloudflare challenge detection, plus `signed-out` and `not-visible`. The microphone is
   granted only to https://chatgpt.com's top frame in the call panel while a call is being placed or runs.
-  The panel leaves the screen when the page's microphone capture ends (or after 20 s if it never opened);
+  A `signed-out` reading counts only after it holds for 1.5 s once the page has loaded; until then the press keeps
+  polling, and a page that never settles is reported as not ready. A click alone is not a call: the result is
+  `connected` only once WebKit reports the page's microphone capture live, and without that within 20 s HeyDot hangs
+  up (`no-mic`). The call toggle's `aria-pressed` is logged at connect as evidence only, never a condition.
+  The panel leaves the screen when the page's microphone capture ends;
   the popover's **Hang up** ends the call by releasing the page and panel. **Mute** sets WebKit's own capture state for
   the page (`setMicrophoneCaptureState(.muted)`): the page's getUserMedia track goes silent without ending
   the call, and the button shows the state WebKit reports back (a failed toggle says so and keeps the real
@@ -270,9 +274,10 @@ microphone level, a Listening label and four slots. `UtteranceSegmenter` (energy
 quiet to close, 300 ms pre-roll) cuts each utterance, and the keyword model, run as a plain recognizer only while
 tuning (`PhraseDecoder`), says what it heard. Tuning learns the user's own way of saying the phrase and never
 compares a take with the spelling: a plausible recording (heard words, at most a few more words than the phrase,
-under 4 s) is a take, and a slot ticks for each take that sounds like the others (`Takes.agreeing`, a sound-alike
-edit distance between takes with word breaks removed). Hints describe the recording: "too quiet", "Didn't catch
-anything", "longer than a wake phrase", or "sounded different from your others". Tapping a ticked slot retries that take,
+under 4 s) is a take, and every take ticks a slot. Tuning uses the takes that sound like each other (`Takes.agreeing`,
+a sound-alike edit distance between takes with word breaks removed) and leaves a stray out without saying so; with
+fewer than three agreeing after four takes it asks only "One more, please." Never tell the user a take was wrong.
+Hints describe the recording: "too quiet", "Didn't catch anything", "longer than a wake phrase". Tapping a ticked slot retries that take,
 and the **Start over** pill clears every sample and listens again. No audio buffer for 3 s, or only digital silence (below -100 dBFS), stops with "No sound is coming
 from <mic>", **Try again** and the microphone menu, and logs `tuning: no audio from the built-in microphone (...)`.
 Real audio with no speech for 10 s is only a hint. The microphone menu sets HeyDot's own microphone (the macOS

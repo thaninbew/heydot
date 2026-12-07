@@ -52,7 +52,7 @@ func readyModel(home: URL, settings: AppSettings? = nil) -> (AppModel, FakeEngin
     var inCall = false
     var onCallChange: ((String?) -> Void)?
     var calls: [String] = []
-    var outcome = "pressed"
+    var outcome = "connected"
     func call(dotURL: String, wakeAt: Date) async -> CallResult { calls.append(dotURL); return CallResult(outcome: outcome) }
     func check(dotURL: String) async -> CallResult { CallResult(outcome: "would-press") }
     func endCall() { inCall = false; onCallChange?(nil) }
@@ -74,7 +74,7 @@ func readyModel(home: URL, settings: AppSettings? = nil) -> (AppModel, FakeEngin
     private var pending: CheckedContinuation<CallResult, Never>?
     func call(dotURL: String, wakeAt: Date) async -> CallResult {
         calls += 1
-        guard hang else { return CallResult(outcome: "pressed") }
+        guard hang else { return CallResult(outcome: "connected") }
         return await withCheckedContinuation { pending = $0 }
     }
     func release() { pending?.resume(returning: CallResult(outcome: "not-found")); pending = nil }

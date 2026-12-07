@@ -59,8 +59,8 @@ final class OnboardingModel: ObservableObject {
 
     // Voice tuning: one screen, the mic stays open, utterances tick slots as they're heard.
     static let phraseTarget = 4
-    /// Every plausible recording of the wake phrase, in order. The ones that sound alike are the positives;
-    /// a stray take stays here, unticked, until enough others agree without it.
+    /// Every plausible recording of the wake phrase, in order. Each one ticks a slot: this step only collects, it never
+    /// tells the user a take was wrong. The ones that sound alike are the positives tuning uses; a stray is left out quietly.
     @Published var takes: [Utterance] = []
     var positives: [Clip] { agreeing.map { takes[$0].clip } }
     private var agreeing: [Int] { Takes.agreeing(takes.map(\.heard)) }
@@ -294,11 +294,15 @@ final class OnboardingModel: ObservableObject {
 
     var stage: TuneStage {
         if micStatus != .authorized { return .permission }
-        return positives.count < Self.phraseTarget ? .phrase : .ready
+        return takes.count >= Self.phraseTarget && enoughAgree ? .ready : .phrase
     }
 
-    /// Enough was heard to tune: three of the four takes agree.
-    var canSet: Bool { positives.count >= Self.phraseTarget - 1 && !calibrating && calibration == nil }
+    /// Slots ticked: one per take, up to the target.
+    var collected: Int { min(takes.count, Self.phraseTarget) }
+
+    /// Enough was heard to tune: three takes agree.
+    var enoughAgree: Bool { positives.count >= Self.phraseTarget - 1 }
+    var canSet: Bool { enoughAgree && !calibrating && calibration == nil }
 
     /// Entering the step reads the permission and the device list; nothing listens until Start.
     func enterTuning() {
@@ -388,8 +392,8 @@ final class OnboardingModel: ObservableObject {
                 takes.append(u)
                 if takes.count > Self.takeLimit, let stray = takes.indices.first(where: { !agreeing.contains($0) }) { takes.remove(at: stray) }
             }
-            hint = agreeing.contains(takes.count - 1) ? "Got it."
-                : "That one sounded different from your others. Say it the way you usually do."
+            // Never judge a take to the user. If too few agree yet, just ask for another.
+            hint = takes.count >= Self.phraseTarget && !enoughAgree ? "One more, please." : "Got it."
             if stage == .ready { stopTuning() }
         case .permission, .ready:
             break
@@ -414,9 +418,8 @@ final class OnboardingModel: ObservableObject {
 
     /// Retries one sample: removes that take so the next utterance fills its slot again.
     func retry(phrase index: Int) {
-        let agreeing = agreeing
-        guard agreeing.indices.contains(index), !calibrating else { return }
-        takes.remove(at: agreeing[index])
+        guard takes.indices.contains(index), !calibrating else { return }
+        takes.remove(at: index)
         retried()
     }
 
@@ -566,7 +569,7 @@ final class OnboardingModel: ObservableObject {
 
     func realTestCall() async {
         testCalling = true
-        testResult = await app.placeCall()
+        if let result = await app.call() { testResult = result }
         testCalling = false
     }
 }

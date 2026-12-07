@@ -30,7 +30,6 @@ final class WebCallBackend: NSObject, WebCalling, WKNavigationDelegate, WKUIDele
     private var loadError: String?
     private var placing = false
     private var captureWatch: NSKeyValueObservation?
-    private var callTimeout: Task<Void, Never>?
     private var micWasOn = false
     private var erasing = false
     private(set) var inCall = false
@@ -201,18 +200,23 @@ final class WebCallBackend: NSObject, WebCalling, WKNavigationDelegate, WKUIDele
         let reloaded = !isShowing(target) || loadError != nil
         if reloaded { load(target) }
         reveal()
-        let outcome = await press(target, view: view, click: true, within: reloaded ? 20 : 12)
+        var outcome = await press(target, view: view, click: true, within: reloaded ? 20 : 12)
         let end = Date()
         if mine != epoch { return CallResult(outcome: "cancelled", message: "Call cancelled.") }
         if outcome == "pressed" {
             inCall = true
             onCallChange?(nil)
-            // No microphone within 20 s means WebKit or macOS never granted it: fail visibly, don't sit on screen.
-            callTimeout = Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .seconds(20))
-                guard let self, !Task.isCancelled, self.inCall, !self.micWasOn else { return }
-                self.log.write("web: microphone never opened after the press; ending")
-                self.finishCall(problem: CallResult.describe("no-mic"))
+            // A click alone isn't a call: it counts once the page's microphone capture is live. No microphone
+            // within `connectTimeout` means WebKit or macOS never granted it, so hang up instead of sitting on screen.
+            outcome = await awaitMicrophone(view, epoch: mine)
+            if mine != epoch || outcome == "cancelled" { return CallResult(outcome: "cancelled", message: "Call cancelled.") }
+            if outcome == "connected" {
+                // Evidence only, never a condition: whether the page's call toggle reports itself pressed.
+                let toggle = await run(PageScripts.toggle, ["label": Self.label], in: view)["pressed"] as? String ?? "unknown"
+                log.write("web: call connected (microphone live, call toggle aria-pressed: \(toggle))")
+            } else {
+                log.write("web: microphone never opened after the press; ending")
+                finishCall(problem: nil)
             }
         } else {
             conceal()
@@ -240,37 +244,32 @@ final class WebCallBackend: NSObject, WebCalling, WKNavigationDelegate, WKUIDele
         return CallResult(outcome: outcome)
     }
 
-    /// Polls `PageScripts.press` until it settles. Terminal at once: pressed, would-press, challenge,
-    /// ambiguous, disabled. Terminal once the page finished loading: signed-out, wrong-dot. Everything else
-    /// (not-found while the page renders, not-visible while the panel becomes visible) waits until `within`.
-    private func press(_ target: URL, view: WKWebView, click: Bool, within seconds: Double) async -> String {
-        let deadline = Date().addingTimeInterval(seconds)
-        let args: [String: Any] = ["dotPath": target.path, "label": Self.label, "click": click]
-        var outcome = "not-found"
-        let mine = epoch
-        while true {
-            if Task.isCancelled || mine != epoch { return "timeout" }
-            if loadError != nil && !view.isLoading { return "load-failed" }
-            let reply = await run(PageScripts.press, args, in: view)
-            outcome = reply["outcome"] as? String ?? "error"
-            switch outcome {
-            case "pressed", "would-press", "challenge", "ambiguous", "disabled": return outcome
-            case "signed-out" where !view.isLoading, "wrong-dot" where !view.isLoading: return outcome
-            default: break
-            }
-            if Date() >= deadline {
-                if outcome == "not-found" {
-                    let near = reply["near"] as? [String] ?? []
-                    log.write("web: no \"\(Self.label)\" button on \(target.path); call-like controls: \(near.isEmpty ? "none" : near.map { "\"\($0)\"" }.joined(separator: ", "))")
-                }
-                return switch outcome {
-                case "not-visible": "hidden"
-                case "error", "signed-out", "wrong-dot": "timeout"
-                default: outcome
-                }
-            }
-            try? await Task.sleep(for: .milliseconds(200))
+    var poll = PagePoll()
+    var connectTimeout: Duration = .seconds(20)
+
+    /// After a press: "connected" once WebKit reports the page's microphone capture live, "no-mic" if it never does.
+    private func awaitMicrophone(_ view: WKWebView, epoch mine: Int) async -> String {
+        await poll.connection(within: connectTimeout) { [weak self] in
+            guard let self, !Task.isCancelled, mine == self.epoch, self.inCall, self.webView === view else { return nil }
+            return view.microphoneCaptureState != .none
         }
+    }
+
+    /// Polls `PageScripts.press` until it settles (see `PagePoll.press`).
+    private func press(_ target: URL, view: WKWebView, click: Bool, within seconds: Double) async -> String {
+        let args: [String: Any] = ["dotPath": target.path, "label": Self.label, "click": click]
+        let mine = epoch
+        let (outcome, reply) = await poll.press(within: .seconds(seconds)) { [weak self] in
+            guard let self, !Task.isCancelled, mine == self.epoch else { return nil }
+            if self.loadError != nil && !view.isLoading { return PageRead(reply: [:], loading: false, loadFailed: true) }
+            let reply = await self.run(PageScripts.press, args, in: view)
+            return PageRead(reply: reply, loading: view.isLoading, loadFailed: false)
+        }
+        if outcome == "not-found" {
+            let near = reply["near"] as? [String] ?? []
+            log.write("web: no \"\(Self.label)\" button on \(target.path); call-like controls: \(near.isEmpty ? "none" : near.map { "\"\($0)\"" }.joined(separator: ", "))")
+        }
+        return outcome
     }
 
     private func microphoneChanged(_ state: WKMediaCaptureState) {
@@ -300,7 +299,6 @@ final class WebCallBackend: NSObject, WebCalling, WKNavigationDelegate, WKUIDele
     }
 
     private func finishCall(problem: String?) {
-        callTimeout?.cancel(); callTimeout = nil
         inCall = false; micWasOn = false
         conceal()
         releaseView()
@@ -322,7 +320,6 @@ final class WebCallBackend: NSObject, WebCalling, WKNavigationDelegate, WKUIDele
         log.write("web: reset (reloading the page from scratch)")
         epoch += 1
         if inCall { finishCall(problem: nil) }
-        callTimeout?.cancel(); callTimeout = nil
         placing = false; micWasOn = false
         releaseView()
     }
