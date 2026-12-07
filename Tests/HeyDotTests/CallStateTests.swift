@@ -64,13 +64,40 @@ setTimeout(() => {
     #expect(await settle(["not-visible"]) == "hidden")
 }
 
+@MainActor @Test func aClickWithoutALiveMicrophoneIsNotACall() async throws {
+    let backend = try await fixtureBackend("""
+    <html><body><button onclick="this.setAttribute('aria-pressed','true')">Start call</button></body></html>
+    """)
+    _ = try await backend.ensureView().callAsyncJavaScript(
+        "Object.defineProperty(document, 'visibilityState', {get: () => 'visible', configurable: true}); return true",
+        in: nil, contentWorld: .defaultClient)
+    backend.connectTimeout = .milliseconds(600)
+    let result = await backend.call(dotURL: dot, wakeAt: Date())
+    #expect(result.outcome == "no-mic", "got \(result.outcome)")
+    #expect(!result.connected && !backend.inCall)
+}
+
+@MainActor @Test func onlyALiveMicrophoneCountsAsConnected() async {
+    func connect(_ script: [Bool?]) async -> String {
+        let clock = FakeClock()
+        var i = 0
+        return await clock.poll.connection(within: .seconds(2)) {
+            defer { i += 1 }
+            return script[min(i, script.count - 1)]
+        }
+    }
+    #expect(await connect([false]) == "no-mic")
+    #expect(await connect([false, false, true]) == "connected")
+    #expect(await connect([false, nil]) == "cancelled")
+}
+
 @MainActor @Test func wakeAndTryACallShareOneCallState() async {
     let web = FakeWeb()
     var s = AppSettings(); s.dotURL = dot; s.onboarded = true
     let app = AppModel(settings: s, engine: FakeEngine(), enroller: FakeEnroller(), web: web,
                        hooks: QARender.fakeHooks(), store: nil, log: Log(url: URL(fileURLWithPath: "/dev/null")))
     let flow = OnboardingModel(app: app, tuner: FakeTuner())
-    for (outcome, succeeds) in [("signed-out", false), ("not-found", false), ("pressed", true)] {
+    for (outcome, succeeds) in [("signed-out", false), ("not-found", false), ("pressed", false), ("no-mic", false), ("connected", true)] {
         web.outcome = outcome
         await flow.realTestCall()
         #expect(flow.testResult == app.lastResult, "\(outcome)")
@@ -78,5 +105,5 @@ setTimeout(() => {
     }
     web.inCall = true
     await flow.realTestCall()
-    #expect(flow.testResult?.outcome == "disabled" && web.calls.count == 3)
+    #expect(flow.testResult?.outcome == "disabled" && web.calls.count == 5)
 }

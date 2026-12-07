@@ -6,7 +6,7 @@ struct ResultBanner: View {
     var onDismiss: (() -> Void)?
 
     var body: some View {
-        FrostBanner(good: result.pressed || result.wouldPress, message: result.message) {
+        FrostBanner(good: result.connected || result.wouldPress, message: result.message) {
             if let onDismiss {
                 Button(action: onDismiss) { Image(systemName: "xmark") }
                     .buttonStyle(.plain).foregroundStyle(.tertiary)

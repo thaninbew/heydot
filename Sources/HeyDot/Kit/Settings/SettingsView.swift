@@ -85,7 +85,7 @@ struct SettingsView: View {
                 if let urlError { Text(urlError).foregroundStyle(.orange).font(.callout) }
                 LabeledContent("Call button") {
                     HStack {
-                        if let result = model.lastResult, result.outcome != "pressed" {
+                        if let result = model.lastResult, !result.connected {
                             Label(result.message, systemImage: result.wouldPress ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                                 .foregroundStyle(result.wouldPress ? AnyShapeStyle(.frostMark) : AnyShapeStyle(.orange)).lineLimit(2)
                                 .frame(maxWidth: 260, alignment: .trailing)

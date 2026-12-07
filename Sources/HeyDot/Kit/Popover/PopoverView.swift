@@ -67,7 +67,7 @@ struct PopoverView: View {
     }
 
     func dismiss(_ result: CallResult) -> (() -> Void)? {
-        result.pressed || result.wouldPress ? nil : { model.clearResult() }
+        result.connected || result.wouldPress ? nil : { model.clearResult() }
     }
 
     var header: some View {
