@@ -6,6 +6,22 @@
     <description>HeyDot's update feed, read by Sparkle in the app. Each release adds one signed item; see docs/DEVELOPMENT.md.</description>
     <language>en</language>
     <item>
+      <title>Version 0.2.10</title>
+      <sparkle:version>2.10</sparkle:version>
+      <sparkle:shortVersionString>0.2.10</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+<h3>Hears you from across the room</h3>
+<ul>
+<li><b>Hears quiet speech from across the room.</b> Quiet speech is raised to a steady level; background noise isn't.</li>
+<li><b>Voice tuning asks for six takes, said different ways</b>: usual, quieter, turned away, louder and as a question.</li>
+<li><b>A call counts only once it's really running.</b> If the call's microphone never opens, HeyDot hangs up and says so.</li>
+</ul>
+]]></description>
+      <pubDate>Mon, 07 Dec 2026 03:26:14 +0000</pubDate>
+      <enclosure url="https://github.com/thaninbew/heydot/releases/download/v0.2.10/HeyDot-0.2.10.zip" sparkle:edSignature="s9iMTKPGeqQyH+Vv4Lh5kXzFUP1QzEkOsjMiMN7A6jioVcAsSvPT8xuyvzPi3Wel0sejpL6HaiLX7ZIJVvOzBA==" length="13867060" type="application/octet-stream"/>
+    </item>
+    <item>
       <title>Version 0.2.9</title>
       <sparkle:version>2.9</sparkle:version>
       <sparkle:shortVersionString>0.2.9</sparkle:shortVersionString>
