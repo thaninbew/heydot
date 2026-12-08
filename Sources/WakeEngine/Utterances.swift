@@ -132,4 +132,15 @@ private final class TuningSession: @unchecked Sendable {
     public func stop() {
         generation = UUID(); capture?.stop(); capture = nil; isListening = false
     }
+
+    /// The tuning path over recorded audio (gain, segmentation, what the model heard), as `start` runs it on the
+    /// microphone, with a second of silence after so the last utterance closes.
+    public nonisolated static func utterances(in samples: Clip) throws -> [Utterance] {
+        let session = try TuningSession()
+        let audio = samples + Clip(repeating: 0, count: UtteranceSegmenter.rate)
+        return stride(from: 0, to: audio.count, by: 1280).flatMap { offset in
+            session.segmenter.feed(session.level.process(Array(audio[offset..<min(offset + 1280, audio.count)])))
+                .map { Utterance(clip: $0, heard: session.decoder.pieces($0)) }
+        }
+    }
 }

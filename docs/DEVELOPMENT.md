@@ -10,7 +10,9 @@ Requires your own eligible ChatGPT account with existing dot access. Calls remai
 ## Code map
 
 `Sources/HeyDot/Main` only calls `HeyDotMain.run`. Everything else in the app is the `HeyDotKit` target in
-`Sources/HeyDot/Kit`, internal except that entry point; the on-device listener is the `WakeEngine` target.
+`Sources/HeyDot/Kit`, internal except that entry point; the on-device listener is the `WakeEngine` target, also
+exported as the `WakeEngine` library product. An app that depends on it runs `Scripts/fetch-vendor.sh DIR` from the
+resolved checkout and links with `-L DIR/sherpa-onnx-v1.13.8-osx-arm64-static-no-tts-lib/lib`.
 
 | `Sources/HeyDot/Kit/` | What it holds |
 | --- | --- |
