@@ -84,17 +84,16 @@ enum Phrase {
         phrase.split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
     }
 
-    /// A dot's conversation URL must be on https://chatgpt.com/.
+    /// A pasted dot link follows the same rule as a picked one, and is saved in the same form.
     static func validateDotURL(_ raw: String) -> Result<String, URLProblem> {
         let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard value.hasPrefix("https://chatgpt.com/"), let url = URL(string: value), url.host == "chatgpt.com",
-              url.path.count > 1 else { return .failure(.notChatGPT) }
-        return .success(value)
+        guard let dot = DotTab.conversation(at: URL(string: value), title: nil) else { return .failure(.notDot) }
+        return .success(dot.url)
     }
 
     enum URLProblem: Error, Equatable, Sendable {
-        case notChatGPT
-        var message: String { "Paste your dot's conversation link. It starts with https://chatgpt.com/." }
+        case notDot
+        var message: String { "Paste your dot's conversation link. It starts with https://chatgpt.com/dots/." }
     }
 }
 

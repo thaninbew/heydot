@@ -16,7 +16,7 @@ struct Sparkline: Shape {
     }
 }
 
-/// "Listener: 0.4% CPU · ~18 MB" with a sparkline. Samples only while on screen.
+/// The listener's CPU and memory (`ListenerUsage.describe`) with a sparkline. Samples only while on screen.
 struct UsageReadout: View {
     @ObservedObject var usage = ListenerUsage.shared
     let viewer: String
@@ -45,7 +45,7 @@ struct PrivacyNote: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label {
-                Text("Audio never leaves your Mac. HeyDot runs a tiny on-device keyword spotter (like \u{201C}Hey Siri\u{201D}) and only listens for \u{201C}\(phrase.capitalized)\u{201D}. HeyDot has no servers.")
+                Text("Wake-word audio never leaves your Mac. Call audio goes to ChatGPT. HeyDot runs a tiny on-device keyword spotter (like \u{201C}Hey Siri\u{201D}) and only listens for \u{201C}\(phrase.capitalized)\u{201D}. HeyDot has no servers.")
                     .fixedSize(horizontal: false, vertical: true)
             } icon: {
                 Image(systemName: "lock.fill").foregroundStyle(.secondary)

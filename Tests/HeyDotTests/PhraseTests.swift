@@ -23,8 +23,12 @@ import WebKit
     #expect(Phrase.validateName("-dot") == .failure(.characters("-dot")))
 }
 
-@Test func dotURLMustBeChatGPT() {
-    #expect(Phrase.validateDotURL(" https://chatgpt.com/dots/tray ").isSuccess)
+@Test func dotURLMustBeADotLink() {
+    for link in [" https://chatgpt.com/dots/tray ", "https://chatgpt.com/dots/tray/", "https://chatgpt.com/dots/tray?src=share#top"] {
+        #expect(Phrase.validateDotURL(link) == .success("https://chatgpt.com/dots/tray"))
+    }
+    #expect(Phrase.validateDotURL("https://chatgpt.com/c/abc") == .failure(.notDot))
+    #expect(Phrase.validateDotURL("https://chatgpt.com/dots") == .failure(.notDot))
     #expect(!Phrase.validateDotURL("http://chatgpt.com/dots/tray").isSuccess)
     #expect(!Phrase.validateDotURL("https://chatgpt.com.evil.example/dots").isSuccess)
     #expect(!Phrase.validateDotURL("https://chatgpt.com/").isSuccess)

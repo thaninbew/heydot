@@ -154,6 +154,9 @@ private func hue(_ color: Color) -> Double {
                 "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 50\"><rect width=\"300\" height=\"50\"/></svg>"] {
         #expect(throws: Avatars.Rejected.self) { try Avatars.importFile(try file("bad.svg", bad)) }
     }
+    // The agent prompt promises exactly the elements the importer accepts.
+    let promise = try #require(DotMakerView.avatarPrompt.firstMatch(of: /Only these elements:([^.]*)\./)).output.1
+    #expect(Set(promise.matches(of: /`(\w+)`/).map { String($0.output.1) }) == Avatars.svgElements)
     // An opaque PNG has no silhouette: the monochrome menu bar falls back to the logo.
     let square = NSImage(size: NSSize(width: 128, height: 128), flipped: false) { rect in
         NSColor(srgbRed: 0.2, green: 0.4, blue: 1, alpha: 1).setFill(); rect.fill(); return true

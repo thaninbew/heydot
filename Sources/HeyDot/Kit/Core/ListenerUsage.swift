@@ -65,7 +65,7 @@ final class ListenerUsage: ObservableObject {
         last = (cpu, wall)
     }
 
-    /// "Listener: 0.4% CPU · ~18 MB" (the memory figure is an estimate, hence the tilde).
+    /// CPU and memory in one line (the memory figure is an estimate, hence the tilde).
     static func describe(_ s: Sample) -> String {
         let cpu = s.cpu < 10 ? String(format: "%.1f", s.cpu) : String(format: "%.0f", s.cpu)
         return "Listener: \(cpu)% CPU \u{00B7} ~\(Int(s.megabytes.rounded())) MB"

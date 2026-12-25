@@ -3,9 +3,9 @@
 A macOS menu bar app (SwiftUI, Swift 6, macOS 14+). Say "Hey" plus your dot's name and HeyDot starts
 that dot's voice call in its own hidden, signed-in web view.
 
-Unofficial; not affiliated with OpenAI. Wake-word listening runs on device and its audio is never uploaded. Call audio goes to ChatGPT like any ChatGPT voice call. The built-in web view contacts ChatGPT and its sign-in providers. Details: [SECURITY.md](../SECURITY.md).
+Unofficial; not affiliated with OpenAI. What it stores and what leaves your Mac: [SECURITY.md](../SECURITY.md).
 
-Requires your own eligible ChatGPT account with existing dot access. Calls remain subject to ChatGPT’s terms and limits. This independent integration depends on ChatGPT’s interface and may stop working when it changes. Integration permission, clean-machine acceptance, public binary trust and fixture redistribution remain release gates; see [Third-party notices](../THIRD_PARTY_NOTICES.md).
+Requires your own eligible ChatGPT account with existing dot access. Calls remain subject to ChatGPT’s terms and limits. This independent integration depends on ChatGPT’s interface and may stop working when it changes.
 
 ## Code map
 
@@ -65,7 +65,7 @@ Tests: `Tests/HeyDotTests` has one file per behavior (`OnboardingTests`, `CallTe
   (a new default input alone changes nothing), or no audio buffer for 6 s while listening. Restarts coalesce
   (0.5 s), back off to 30 s while they repeat, reset after 10 s of audio, and each one logs
   `listener: restart N (reasons) ok|failed` to the log.
-- **Listener readout** ("Listener: 0.4% CPU · ~39 MB", Settings > Privacy): only the listener.
+- **Listener readout** (CPU and memory, Settings > Privacy): only the listener.
   CPU is the thread CPU time (`CLOCK_THREAD_CPUTIME_ID`) spent in the input tap and in the processing
   block (keyword decode, metering), per wall-second, as percent of one core (`ListenerMeter`). Memory is an
   estimate (hence `~`): the footprint growth measured while the first keyword model loaded (never less
@@ -74,7 +74,7 @@ Tests: `Tests/HeyDotTests` has one file per behavior (`OnboardingTests`, `CallTe
 - **Built-in browser:** `Web/WebCallBackend.swift`. Sign-in happens once in a visible "Sign in to ChatGPT" window (Return goes to the page's form; Done is
   not a default button). The page offers its available sign-in methods; providers can reject embedded
   WebKit, notably Google. If that happens, try another sign-in method offered for your account. An external
-  browser session is not imported into HeyDot. Provider sign-in paths have not been verified for this snapshot.
+  browser session is not imported into HeyDot.
   HeyDot uses WebKit's own user agent, with no bot-check evasion. The session lives in a
   persistent `WKWebsiteDataStore(forIdentifier:)`, pruned to chatgpt.com and openai.com records when the
   sign-in window closes; WebKit's public API places it under
@@ -130,9 +130,8 @@ the dot's own colours for the bar's light or dark appearance, with an orange att
 
 **Custom avatar:** the dot maker's last section, below Accessory color (Nickname is the first). It offers:
 
-- **Import SVG or PNG.** SVGs must be self-contained shapes (`svg`, `g`, `path`, `circle`, `ellipse`,
-  `rect`, `polygon`, `polyline`, `line`, `title`, `desc`; no scripts, styles, images, links, `url()`,
-  `data:`, event attributes, DOCTYPE or entities; at most 200 KB); PNGs 64 to 4096 px, at most 2 MB; both
+- **Import SVG or PNG.** SVGs must be self-contained shapes, as the output contract in the
+  [agent prompt](../Sources/HeyDot/Kit/Resources/AvatarAgentPrompt.md) lists; PNGs 64 to 4096 px, at most 2 MB; both
   roughly square. Import trims the transparent margin, fits the 3-unit dot margin and stores three 512 px
   PNGs under `Application Support/HeyDot/avatars`: as drawn, a dark-tile variant (ink turned white) and the
   monochrome mask (an SVG's `<g id="eyes">` is left out, so eyes read as holes). An image without a
@@ -271,8 +270,8 @@ chip there and adds one on the last step (and the popover's palette icon). Tunin
 **Voice tuning is one screen.** It first shows the microphone permission as macOS reports it
 (`AVCaptureDevice.authorizationStatus`): "Microphone: allowed", an **Enable microphone** button that asks, or
 **Open Privacy Settings** (the Microphone pane) when it is off; it is re-read whenever HeyDot becomes active.
-Nothing listens until **Start**. Then "Say 'Hey <Name>' four times" with rings around the tile that follow the
-microphone level, a Listening label and four slots. `UtteranceSegmenter` (energy VAD: 60 ms to open, 500 ms of
+Nothing listens until **Start**. Then "Say 'Hey <Name>' a few ways" with rings around the tile that follow the
+microphone level, a Listening label and a row of slots. `UtteranceSegmenter` (energy VAD: 60 ms to open, 500 ms of
 quiet to close, 300 ms pre-roll) cuts each utterance, and the keyword model, run as a plain recognizer only while
 tuning (`PhraseDecoder`), says what it heard. Tuning learns the user's own way of saying the phrase and never
 compares a take with the spelling: a plausible recording (heard words, at most a few more words than the phrase,
@@ -281,7 +280,7 @@ the usual way twice, then quieter, turned away or from a step back, louder, and 
 agree. The usual takes set the threshold; the varied ones only teach the model's readings (`Enroller.calibrate(...,
 variations:)`), so a deliberately quiet take never lowers the bar. Tuning uses the takes that sound like each other (`Takes.agreeing`,
 a sound-alike edit distance between takes with word breaks removed) and leaves a stray out without saying so; with
-fewer than three agreeing after four takes it asks only "One more, please." Never tell the user a take was wrong.
+fewer than three agreeing once every slot is ticked it asks only "One more, please." Never tell the user a take was wrong.
 Hints describe the recording: "too quiet", "Didn't catch anything", "longer than a wake phrase". Tapping a ticked slot retries that take,
 and the **Start over** pill clears every sample and listens again. No audio buffer for 3 s, or only digital silence (below -100 dBFS), stops with "No sound is coming
 from <mic>", **Try again** and the microphone menu, and logs `tuning: no audio from the built-in microphone (...)`.
