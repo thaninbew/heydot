@@ -417,7 +417,7 @@ struct OnboardingView: View {
                 }
                 Button("Open ChatGPT…") { flow.openChatGPT(pickingDot: true) }.frostButton(.chip)
                 HStack(spacing: 8) {
-                    TextField("Link", text: $flow.urlDraft, prompt: Text("https://chatgpt.com/\u{2026}"))
+                    TextField("Link", text: $flow.urlDraft, prompt: Text("https://chatgpt.com/dots/\u{2026}"))
                         .modifier(FrostField(height: Frost.chipHeight + 2, fontSize: 13))
                     Button(flow.checking ? "Checking\u{2026}" : "Check") { Task { await flow.check() } }
                         .disabled(flow.checking || !Phrase.validateDotURL(flow.urlDraft).isSuccess)

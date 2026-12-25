@@ -568,6 +568,7 @@ final class OnboardingModel: ObservableObject {
         switch Phrase.validateDotURL(urlDraft) {
         case .success(let url):
             urlError = nil
+            if urlDraft != url { urlDraft = url }
             app.update { $0.dotURL = url }
             return true
         case .failure(let problem):

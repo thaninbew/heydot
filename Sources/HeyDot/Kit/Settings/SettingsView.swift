@@ -78,7 +78,7 @@ struct SettingsView: View {
             Section("ChatGPT") {
                 LabeledContent("Dot link") {
                     HStack {
-                        TextField("Dot link", text: $urlDraft, prompt: Text("https://chatgpt.com/\u{2026}")).labelsHidden().frame(width: 260).onSubmit(applyURL)
+                        TextField("Dot link", text: $urlDraft, prompt: Text("https://chatgpt.com/dots/\u{2026}")).labelsHidden().frame(width: 260).onSubmit(applyURL)
                         Button("Save", action: applyURL).disabled(urlDraft == (model.settings.dotURL ?? ""))
                     }
                 }
@@ -236,7 +236,7 @@ struct SettingsView: View {
 
     func applyURL() {
         switch Phrase.validateDotURL(urlDraft) {
-        case .success(let url): urlError = nil; model.update { $0.dotURL = url }
+        case .success(let url): urlError = nil; urlDraft = url; model.update { $0.dotURL = url }
         case .failure(let problem): urlError = problem.message
         }
     }

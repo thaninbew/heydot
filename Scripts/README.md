@@ -1,11 +1,8 @@
 # WakeEngine native dependencies
 
-Run from the repository root:
+After [building](../docs/DEVELOPMENT.md#build-and-test), check the engine on a WAV file from the repository root:
 
 ```sh
-Scripts/fetch-vendor.sh
-swift build
-swift test --no-parallel
 export HEYDOT_MODEL_DIR="$PWD/Vendor/models"
 swift run --skip-build heydot-engine-check Tests/WakeEngineTests/Fixtures/hey-tray-Samantha.wav 'hey tray'
 ```
@@ -24,7 +21,7 @@ Python is needed. Preserve upstream license notices from the release/model when 
 Despite its name, this model's `bpe.model` uses SentencePiece unigram pieces. The native encoder
 reads ModelProto piece scores and uses Viterbi segmentation. It accepts English letters and
 whitespace, uppercases and normalizes whitespace, and rejects unsupported input with invalidPhrase.
-Tokenizer expectations are verified by the native engine tests. `check-parity.py` is an optional historical comparison that requires the separate Python listener source and its environment; it is not part of the standalone build.
+Tokenizer expectations are verified by the native engine tests.
 
 Calibration tries score ascending then threshold descending, preferring lower boost before higher
 threshold. Each trial owns a fresh spotter; each clip owns a fresh stream and gets one second of
