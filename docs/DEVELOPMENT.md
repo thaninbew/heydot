@@ -51,7 +51,7 @@ Tests: `Tests/HeyDotTests` has one file per behavior (`OnboardingTests`, `CallTe
   chosen. While a chosen device is disconnected HeyDot records from the built-in microphone, never from whatever
   the default became (`AudioInputs.choose`). A Mac with no built-in microphone and no choice reports an error.
   This keeps HeyDot off headphones shared with a phone: holding their microphone, and re-taking it on every
-  default-input change, dropped the example FaceTime calls.
+  default-input change, dropped FaceTime calls.
 - **Capture:** an `AVCaptureSession` on exactly the chosen device (`AVCaptureDevice(uniqueID:)`, which is the Core
   Audio UID), delivering 16 kHz mono Float32. Not AVAudioEngine: on macOS its input and output nodes share one I/O
   unit bound to an aggregate of the default devices, and pointing it at another microphone fails (-10851) or

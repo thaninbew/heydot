@@ -208,5 +208,4 @@ FA far (the clip with as much room as voice, 24 dB down). Eight voices, "hey tre
 On synthetic voices the varied takes change nothing beyond one clip either way. Two reasons: automatic gain already
 evens out loud and soft, and `say` barely changes its delivery for "!" and "?", so the model writes the same tokens.
 Tuning can only move the threshold and add token paths; it cannot retrain the model, so variety helps only when a real
-voice makes the model write the phrase differently. Real takes are the test: the varied flow is in Thanin's private
-build, which keeps his takes, before this ships.
+voice makes the model write the phrase differently. Real voices are the test. The varied flow shipped in 0.2.10.
